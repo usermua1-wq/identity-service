@@ -74,10 +74,10 @@ export function AppLayout() {
               ☰
             </Button>
           )}
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <Typography.Text strong ellipsis>
-              {user.fullName || user.username}
-            </Typography.Text>
+          <div
+            style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.4 }}
+          >
+            <Typography.Text strong>{user.fullName || user.username}</Typography.Text>
             <Typography.Text type="secondary"> · {ROLE_LABELS[user.role]}</Typography.Text>
           </div>
           <Button

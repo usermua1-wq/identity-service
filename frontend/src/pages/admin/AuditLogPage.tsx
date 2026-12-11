@@ -100,7 +100,6 @@ export function AuditLogPage() {
 
   return (
     <Card>
-      <style>{'.audit-changed td { background: #fffbe6; }'}</style>
       <Typography.Title level={4}>Nhật ký hệ thống</Typography.Title>
       <Space wrap style={{ marginBottom: 16 }}>
         <Select

@@ -291,7 +291,7 @@ function CreateUserModal({
       }}
     >
       {error && <Alert type="error" title={error} showIcon style={{ marginBottom: 16 }} />}
-      <Form form={form} layout="vertical" initialValues={{ role: 'TEACHER' }}>
+      <Form form={form} name="createUser" layout="vertical" initialValues={{ role: 'TEACHER' }}>
         <Form.Item label="Vai trò" name="role" rules={[{ required: true, message: 'Vui lòng chọn vai trò' }]}>
           <Select options={ROLE_OPTIONS} />
         </Form.Item>
@@ -356,7 +356,7 @@ function EditUserModal({ user, onClose, onSaved }: { user?: User; onClose: () =>
       forceRender
     >
       {error && <Alert type="error" title={error} showIcon style={{ marginBottom: 16 }} />}
-      <Form form={form} layout="vertical">
+      <Form form={form} name="editUser" layout="vertical">
         <Form.Item label="Họ và tên" name="fullName">
           <Input />
         </Form.Item>

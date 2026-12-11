@@ -1,0 +1,10 @@
+/* antd 6 gives every heading a top margin, even as the first thing in a card. */
+.ant-card-body > h4.ant-typography:first-child,
+.ant-card-body > .ant-space:first-child h4.ant-typography {
+  margin-top: 0;
+}
+
+/* Audit log: rows whose value changed. */
+.audit-changed td {
+  background: #fffbe6;
+}

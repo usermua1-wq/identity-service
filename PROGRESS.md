@@ -16,8 +16,7 @@
 ## Việc tiếp theo
 
 1. Xem lại nhánh `phase-1` (chưa push, chưa merge vào `main`), rồi quyết định có merge không.
-2. Chạy thử giao diện trên trình duyệt: `./mvnw spring-boot:run` và `cd frontend && npm run dev`, mở http://localhost:5173. Đăng nhập `admin`/`admin` sẽ bị buộc đổi mật khẩu. Ở giai đoạn 1 mới kiểm tra frontend bằng `tsc`, build và unit test; **chưa thử bằng tay trên trình duyệt**.
-3. Bắt đầu giai đoạn 2: đọc `spec/00-context.md` và `spec/phase-2-lop-hoc-sinh.md`, lập kế hoạch và đợi người dùng đồng ý.
+2. Bắt đầu giai đoạn 2: đọc `spec/00-context.md` và `spec/phase-2-lop-hoc-sinh.md`, lập kế hoạch và đợi người dùng đồng ý.
 
 ## Quyết định đã chốt (spec chưa nói rõ)
 
@@ -37,6 +36,12 @@
 - `SecurityConfig` đã có luật URL `/teacher/**` và `/family/**` theo vai trò.
 - Viết `Phase2AcceptanceTest` theo mẫu `Phase1AcceptanceTest`.
 - Mỗi thực thể mới cần ghi nhật ký thì tạo một record snapshot giống `UserSnapshot`, không ghi thẳng entity.
+
+## Chạy thử demo
+
+- Chạy: `./mvnw spring-boot:run` (cần MySQL) và `cd frontend && npm run dev`, rồi mở http://localhost:5173.
+- Đã chạy thử trên Chrome ngày 2026-12-12 (đăng nhập, bị buộc đổi mật khẩu, tạo tài khoản, nhật ký, giáo viên bị chặn khỏi `/admin`, giao diện điện thoại): mọi bước chạy đúng. Trong lúc thử đã sửa 3 lỗi giao diện (header lệch dòng, form tạo và form sửa tài khoản trùng id ô nhập, khoảng trắng thừa trên tiêu đề Card) và thêm favicon.
+- Tài khoản trong MySQL local sau khi demo: `admin` / `Admin@12345` (đã đổi khỏi mật khẩu mặc định) và giáo viên mẫu `0901234567` / `GiaoVien@123`.
 
 ## Tồn đọng / lưu ý
 
