@@ -1,0 +1,103 @@
+import { Button, Drawer, Grid, Layout, Menu, Typography } from 'antd';
+import { useState } from 'react';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import type { Role } from '../api/types';
+import { useAuth } from '../auth/AuthContext';
+import { ROLE_LABELS } from '../auth/roles';
+
+const MENUS: Record<Role, { key: string; label: string }[]> = {
+  ADMIN: [
+    { key: '/admin', label: 'Tổng quan' },
+    { key: '/admin/users', label: 'Tài khoản' },
+    { key: '/admin/audit-logs', label: 'Nhật ký hệ thống' },
+  ],
+  TEACHER: [{ key: '/teacher', label: 'Trang chủ' }],
+  FAMILY: [{ key: '/family', label: 'Trang chủ' }],
+};
+
+const COMMON = [
+  { key: '/profile', label: 'Hồ sơ cá nhân' },
+  { key: '/change-password', label: 'Đổi mật khẩu' },
+];
+
+/** Shell for every logged-in page. On small screens the menu moves into a drawer. */
+export function AppLayout() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const screens = Grid.useBreakpoint();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  if (!user) return null;
+  // A forced password change gets the page on its own, without menus to pages it can't open yet.
+  if (user.mustChangePassword) return <Outlet />;
+  const isMobile = !screens.lg;
+  const items = [...MENUS[user.role], ...COMMON];
+  const selected = items
+    .map((item) => item.key)
+    .filter((key) => location.pathname === key || location.pathname.startsWith(key + '/'))
+    .sort((a, b) => b.length - a.length)[0];
+
+  const menu = (
+    <Menu
+      mode="inline"
+      selectedKeys={selected ? [selected] : []}
+      items={items}
+      onClick={({ key }) => {
+        setDrawerOpen(false);
+        navigate(key);
+      }}
+    />
+  );
+
+  return (
+    <Layout style={{ minHeight: '100vh' }}>
+      {!isMobile && (
+        <Layout.Sider theme="light" width={220} style={{ borderRight: '1px solid #f0f0f0' }}>
+          <div style={{ padding: 16, fontWeight: 600 }}>Trung tâm học thêm</div>
+          {menu}
+        </Layout.Sider>
+      )}
+      <Layout>
+        <Layout.Header
+          style={{
+            background: '#fff',
+            padding: '0 16px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            borderBottom: '1px solid #f0f0f0',
+          }}
+        >
+          {isMobile && (
+            <Button onClick={() => setDrawerOpen(true)} aria-label="Mở menu">
+              ☰
+            </Button>
+          )}
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <Typography.Text strong ellipsis>
+              {user.fullName || user.username}
+            </Typography.Text>
+            <Typography.Text type="secondary"> · {ROLE_LABELS[user.role]}</Typography.Text>
+          </div>
+          <Button
+            onClick={async () => {
+              await logout();
+              navigate('/login', { replace: true });
+            }}
+          >
+            Đăng xuất
+          </Button>
+        </Layout.Header>
+        <Layout.Content style={{ padding: isMobile ? 12 : 24 }}>
+          <Outlet />
+        </Layout.Content>
+      </Layout>
+      {isMobile && (
+        <Drawer placement="left" open={drawerOpen} onClose={() => setDrawerOpen(false)} title="Menu" size={260}>
+          {menu}
+        </Drawer>
+      )}
+    </Layout>
+  );
+}

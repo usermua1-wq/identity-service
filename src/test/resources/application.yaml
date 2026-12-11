@@ -18,6 +18,16 @@ spring:
   h2:
     console:
       enabled: true
+  jwt:
+    signingKey: "test-signing-key-for-hs512-that-is-at-least-sixty-four-bytes-long-0123"
+    token-duration: 3600
+    refreshable-duration: 7200
+
+app:
+  security:
+    max-failed-logins: 5
+    lock-duration: 15m
+    min-password-length: 8
 
 logging:
   level:
@@ -25,5 +35,3 @@ logging:
     com.devteria.identity_service: INFO
     org.springframework.security: WARN
     org.hibernate: WARN
-
-

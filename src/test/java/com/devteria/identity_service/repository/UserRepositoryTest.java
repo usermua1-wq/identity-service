@@ -1,21 +1,19 @@
 package com.devteria.identity_service.repository;
 
 import com.devteria.identity_service.entity.User;
+import com.devteria.identity_service.enums.Role;
+import com.devteria.identity_service.enums.UserStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.dao.DataIntegrityViolationException;
 
-import java.time.LocalDate;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.*;
 
-/**
- * JPA repository tests for UserRepository.
- * Tests database operations and query methods.
- */
 @DataJpaTest
 @DisplayName("UserRepository Tests")
 class UserRepositoryTest {
@@ -28,105 +26,55 @@ class UserRepositoryTest {
     @BeforeEach
     void setUp() {
         testUser = User.builder()
-                .username("testuser")
-                .password("encoded-password")
-                .firstName("Test")
-                .lastName("User")
-                .dob(LocalDate.of(1990, 1, 1))
+                .username("0912345678")
+                .passwordHash("encoded-password")
+                .role(Role.FAMILY)
+                .fullName("Test User")
                 .build();
     }
 
     @Test
-    @DisplayName("Should save user successfully")
+    @DisplayName("Saves a user with defaults: ACTIVE, no failed logins, creation time set")
     void testSaveUser() {
-        // Act
-        User savedUser = userRepository.save(testUser);
+        User savedUser = userRepository.saveAndFlush(testUser);
 
-        // Assert
-        assertThat(savedUser).isNotNull();
         assertThat(savedUser.getId()).isNotNull();
-        assertThat(savedUser.getUsername()).isEqualTo("testuser");
+        assertThat(savedUser.getStatus()).isEqualTo(UserStatus.ACTIVE);
+        assertThat(savedUser.getFailedLoginCount()).isZero();
+        assertThat(savedUser.getCreatedAt()).isNotNull();
     }
 
     @Test
-    @DisplayName("Should find user by ID")
-    void testFindUserById() {
-        // Arrange
-        User savedUser = userRepository.save(testUser);
-
-        // Act
-        Optional<User> foundUser = userRepository.findById(savedUser.getId());
-
-        // Assert
-        assertThat(foundUser).isPresent();
-        assertThat(foundUser.get().getUsername()).isEqualTo("testuser");
-    }
-
-    @Test
-    @DisplayName("Should find user by username")
+    @DisplayName("Finds a user by username")
     void testFindUserByUsername() {
-        // Arrange
         userRepository.save(testUser);
 
-        // Act
-        Optional<User> foundUser = userRepository.findByUsername("testuser");
+        Optional<User> foundUser = userRepository.findByUsername("0912345678");
 
-        // Assert
         assertThat(foundUser).isPresent();
-        assertThat(foundUser.get().getUsername()).isEqualTo("testuser");
+        assertThat(foundUser.get().getRole()).isEqualTo(Role.FAMILY);
     }
 
     @Test
-    @DisplayName("Should return false when user does not exist by username")
-    void testExistsByUsernameNotFound() {
-        // Act
-        boolean exists = userRepository.existsByUsername("nonexistent");
+    @DisplayName("existsByUsername and existsByRole")
+    void testExists() {
+        assertThat(userRepository.existsByUsername("0912345678")).isFalse();
+        assertThat(userRepository.existsByRole(Role.FAMILY)).isFalse();
 
-        // Assert
-        assertThat(exists).isFalse();
-    }
-
-    @Test
-    @DisplayName("Should return true when user exists by username")
-    void testExistsByUsernameFound() {
-        // Arrange
         userRepository.save(testUser);
 
-        // Act
-        boolean exists = userRepository.existsByUsername("testuser");
-
-        // Assert
-        assertThat(exists).isTrue();
+        assertThat(userRepository.existsByUsername("0912345678")).isTrue();
+        assertThat(userRepository.existsByRole(Role.FAMILY)).isTrue();
+        assertThat(userRepository.existsByRole(Role.ADMIN)).isFalse();
     }
 
     @Test
-    @DisplayName("Should update user successfully")
-    void testUpdateUser() {
-        // Arrange
-        User savedUser = userRepository.save(testUser);
-        savedUser.setFirstName("Updated");
-        savedUser.setLastName("Name");
+    @DisplayName("The database rejects a second user with the same username (BR-01)")
+    void testUsernameIsUnique() {
+        userRepository.saveAndFlush(testUser);
+        User duplicate = User.builder().username("0912345678").passwordHash("x").role(Role.TEACHER).build();
 
-        // Act
-        User updatedUser = userRepository.save(savedUser);
-
-        // Assert
-        assertThat(updatedUser.getFirstName()).isEqualTo("Updated");
-        assertThat(updatedUser.getLastName()).isEqualTo("Name");
-    }
-
-    @Test
-    @DisplayName("Should delete user successfully")
-    void testDeleteUser() {
-        // Arrange
-        User savedUser = userRepository.save(testUser);
-        String userId = savedUser.getId();
-
-        // Act
-        userRepository.deleteById(userId);
-
-        // Assert
-        assertThat(userRepository.findById(userId)).isEmpty();
+        assertThatThrownBy(() -> userRepository.saveAndFlush(duplicate))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 }
-

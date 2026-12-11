@@ -1,17 +1,20 @@
 package com.devteria.identity_service.configuration;
 
 import com.devteria.identity_service.controller.AuthenticationController;
-import com.devteria.identity_service.controller.PermissionController;
-import com.devteria.identity_service.entity.Role;
+import com.devteria.identity_service.controller.ProfileController;
 import com.devteria.identity_service.entity.User;
+import com.devteria.identity_service.enums.Role;
+import com.devteria.identity_service.enums.UserStatus;
 import com.devteria.identity_service.repository.InvalidatedTokenRepository;
 import com.devteria.identity_service.repository.UserRepository;
+import com.devteria.identity_service.service.AuditService;
 import com.devteria.identity_service.service.AuthenticationService;
-import com.devteria.identity_service.service.PermissionService;
+import com.devteria.identity_service.service.ProfileService;
 import com.devteria.identity_service.util.TestTokens;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
@@ -20,7 +23,6 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Instant;
 import java.util.Optional;
-import java.util.Set;
 
 import static java.time.temporal.ChronoUnit.DAYS;
 import static java.time.temporal.ChronoUnit.HOURS;
@@ -37,17 +39,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Sends tokens through the real security filter chain: SecurityConfig, CustomJwtDecoder,
- * AuthenticationService and JwtAuthenticationEntryPoint. Repositories and PermissionService
- * are mocked, so no database is needed.
+ * AuthenticationService, AccountStatusFilter and JwtAuthenticationEntryPoint. Repositories and
+ * services behind the controllers are mocked, so no database is needed.
  */
 @WebMvcTest(
-        controllers = {PermissionController.class, AuthenticationController.class},
+        controllers = {ProfileController.class, AuthenticationController.class},
         properties = {
                 "spring.jwt.signingKey=" + TokenSecurityTest.SIGNING_KEY,
                 "spring.jwt.token-duration=3600",
                 "spring.jwt.refreshable-duration=7200"
         })
-@Import({SecurityConfig.class, CustomJwtDecoder.class, AuthenticationService.class})
+@Import({SecurityConfig.class, CustomJwtDecoder.class, AuthenticationService.class, AppConfig.class})
+@EnableConfigurationProperties(AppSecurityProperties.class)
 @DisplayName("Token checks through the security filter chain")
 class TokenSecurityTest {
 
@@ -60,7 +63,10 @@ class TokenSecurityTest {
     private AuthenticationService authenticationService;
 
     @MockBean
-    private PermissionService permissionService;
+    private ProfileService profileService;
+
+    @MockBean
+    private AuditService auditService;
 
     @MockBean
     private UserRepository userRepository;
@@ -68,13 +74,25 @@ class TokenSecurityTest {
     @MockBean
     private InvalidatedTokenRepository invalidatedTokenRepository;
 
+    private static User user(String username, Role role) {
+        return User.builder().username(username).role(role).status(UserStatus.ACTIVE).build();
+    }
+
     @Test
     @DisplayName("A valid token reaches a protected endpoint")
     void validTokenIsAccepted() throws Exception {
-        String token = authenticationService.generateToken(User.builder().username("testuser").build());
+        User user = user("testuser", Role.TEACHER);
+        when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(user));
+        String token = authenticationService.generateToken(user);
 
-        mockMvc.perform(get("/permissions").header(AUTHORIZATION, "Bearer " + token))
+        mockMvc.perform(get("/me").header(AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("A valid token for an account that no longer exists gets 401")
+    void tokenOfMissingAccountIsRejected() throws Exception {
+        expectUnauthenticated(authenticationService.generateToken(user("ghost", Role.TEACHER)));
     }
 
     @Test
@@ -98,7 +116,7 @@ class TokenSecurityTest {
     void loggedOutTokenIsRejected() throws Exception {
         when(invalidatedTokenRepository.existsById(anyString())).thenReturn(true);
 
-        expectUnauthenticated(authenticationService.generateToken(User.builder().username("testuser").build()));
+        expectUnauthenticated(authenticationService.generateToken(user("testuser", Role.TEACHER)));
     }
 
     @Test
@@ -110,10 +128,7 @@ class TokenSecurityTest {
     @Test
     @DisplayName("A forged admin token can't be swapped for a real one at /auth/refresh")
     void forgedTokenCannotBeRefreshed() throws Exception {
-        when(userRepository.findByUsername("admin")).thenReturn(Optional.of(User.builder()
-                .username("admin")
-                .roles(Set.of(Role.builder().rolename("ADMIN").build()))
-                .build()));
+        when(userRepository.findByUsername("admin")).thenReturn(Optional.of(user("admin", Role.ADMIN)));
         Instant longAgo = Instant.now().minus(30, DAYS);
         String forged = TestTokens.sign(TestTokens.OTHER_KEY, "admin", longAgo, longAgo.plus(1, HOURS));
 
@@ -127,7 +142,7 @@ class TokenSecurityTest {
     }
 
     private void expectUnauthenticated(String token) throws Exception {
-        mockMvc.perform(get("/permissions").header(AUTHORIZATION, "Bearer " + token))
+        mockMvc.perform(get("/me").header(AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(1007));
     }

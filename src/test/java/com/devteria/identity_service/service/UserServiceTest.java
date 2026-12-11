@@ -1,195 +1,144 @@
 package com.devteria.identity_service.service;
 
+import com.devteria.identity_service.configuration.AppSecurityProperties;
 import com.devteria.identity_service.dto.request.UserCreationRequest;
-import com.devteria.identity_service.dto.request.UserUpdateRequest;
+import com.devteria.identity_service.dto.response.UserCredentialDTO;
 import com.devteria.identity_service.dto.response.UserDTO;
 import com.devteria.identity_service.entity.User;
+import com.devteria.identity_service.enums.AuditAction;
+import com.devteria.identity_service.enums.Role;
+import com.devteria.identity_service.enums.UserStatus;
 import com.devteria.identity_service.exception.AppException;
 import com.devteria.identity_service.exception.ErrorCode;
 import com.devteria.identity_service.mapper.UserMapper;
-import com.devteria.identity_service.repository.RoleRepository;
 import com.devteria.identity_service.repository.UserRepository;
+import com.devteria.identity_service.security.CurrentUserProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-import java.time.LocalDate;
-import java.util.*;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
 
-import static org.assertj.core.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
-/**
- * Unit tests for UserService class.
- * Tests service layer logic for user creation, retrieval, update, and deletion.
- */
 @ExtendWith(MockitoExtension.class)
-@DisplayName("UserService Tests")
+@DisplayName("UserService (Admin account management)")
 class UserServiceTest {
 
-    @Mock
-    private UserRepository userRepository;
+    @Mock UserRepository userRepository;
+    @Mock UserMapper userMapper;
+    @Mock AuditService auditService;
+    @Mock CurrentUserProvider currentUserProvider;
 
-    @Mock
-    private UserMapper userMapper;
-
-    @Mock
-    private PasswordEncoder passwordEncoder;
-
-    @Mock
-    private RoleRepository roleRepository;
-
-    @InjectMocks
+    private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
     private UserService userService;
-
-    private User testUser;
-    private UserCreationRequest userCreationRequest;
-    private UserUpdateRequest userUpdateRequest;
-    private UserDTO userDTO;
 
     @BeforeEach
     void setUp() {
-        // Initialize test data
-        testUser = User.builder()
-                .id("user-123")
-                .username("testuser")
-                .password("encoded-password")
-                .firstName("Test")
-                .lastName("User")
-                .dob(LocalDate.of(1990, 1, 1))
-                .build();
-
-        userCreationRequest = UserCreationRequest.builder()
-                .username("newuser")
-                .password("password123")
-                .firstName("New")
-                .lastName("User")
-                .dob(LocalDate.of(1995, 5, 15))
-                .build();
-
-        userUpdateRequest = UserUpdateRequest.builder()
-                .userId("user-123")
-                .password("newpassword")
-                .roles(Set.of("role-1", "role-2"))
-                .build();
-
-        userDTO = UserDTO.builder()
-                .id("user-123")
-                .username("testuser")
-                .firstName("Test")
-                .lastName("User")
-                .dob(LocalDate.of(1990, 1, 1))
-                .build();
+        PasswordPolicy passwordPolicy = new PasswordPolicy(new AppSecurityProperties(5, Duration.ofMinutes(15), 8));
+        userService = new UserService(userRepository, userMapper, passwordEncoder, passwordPolicy, auditService,
+                currentUserProvider);
     }
 
     @Test
-    @DisplayName("Should create user successfully")
-    void testCreateUserSuccess() {
-        // Arrange
-        when(userRepository.existsByUsername("newuser")).thenReturn(false);
-        when(userMapper.toUser(userCreationRequest)).thenReturn(testUser);
-        when(passwordEncoder.encode("password123")).thenReturn("encoded-password");
-        when(userRepository.save(any(User.class))).thenReturn(testUser);
+    @DisplayName("Creating an account issues a temporary password that must be changed, and logs it")
+    void createUser() {
+        when(userRepository.existsByUsername("0912345678")).thenReturn(false);
+        when(userRepository.save(any(User.class))).thenAnswer(call -> {
+            User user = call.getArgument(0);
+            user.setId("new-id");
+            return user;
+        });
+        when(userMapper.toUserDTO(any())).thenReturn(new UserDTO());
 
-        // Act
-        User result = userService.createRequest(userCreationRequest);
+        UserCredentialDTO result = userService.createUser(UserCreationRequest.builder()
+                .username("0912 345 678").role(Role.FAMILY).fullName("  Nguyễn Văn A ").build());
 
-        // Assert
-        assertThat(result).isNotNull();
-        assertThat(result.getUsername()).isEqualTo("testuser");
-        verify(userRepository).existsByUsername("newuser");
-        verify(userRepository).save(any(User.class));
-        verify(passwordEncoder).encode("password123");
+        ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(saved.capture());
+        User user = saved.getValue();
+        assertThat(user.getUsername()).isEqualTo("0912345678");
+        assertThat(user.getRole()).isEqualTo(Role.FAMILY);
+        assertThat(user.getStatus()).isEqualTo(UserStatus.ACTIVE);
+        assertThat(user.isMustChangePassword()).isTrue();
+        assertThat(user.getFullName()).isEqualTo("Nguyễn Văn A");
+        assertThat(user.getPhone()).isEqualTo("0912345678");
+        assertThat(result.getTemporaryPassword()).hasSizeGreaterThanOrEqualTo(8);
+        assertThat(passwordEncoder.matches(result.getTemporaryPassword(), user.getPasswordHash())).isTrue();
+        verify(auditService).record(eq(AuditAction.CREATE), eq("users"), eq("new-id"), isNull(), any(UserSnapshot.class));
     }
 
     @Test
-    @DisplayName("Should throw exception when user already exists")
-    void testCreateUserUserAlreadyExists() {
-        // Arrange
-        when(userRepository.existsByUsername("newuser")).thenReturn(true);
-
-        // Act & Assert
-        assertThatThrownBy(() -> userService.createRequest(userCreationRequest))
-                .isInstanceOf(AppException.class);
-        verify(userRepository).existsByUsername("newuser");
-        verify(userRepository, never()).save(any(User.class));
+    @DisplayName("A TEACHER username that is neither a phone number nor an email is refused")
+    void teacherUsernameFormat() {
+        assertThatThrownBy(() -> userService.createUser(
+                UserCreationRequest.builder().username("nguyenvana").role(Role.TEACHER).build()))
+                .extracting("errorCode").isEqualTo(ErrorCode.USERNAME_FORMAT_INVALID);
+        verify(userRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("Should retrieve user by ID successfully")
-    void testGetUserSuccess() {
-        // Arrange
-        when(userRepository.findById("user-123")).thenReturn(Optional.of(testUser));
-        when(userMapper.toUserResponse(testUser)).thenReturn(userDTO);
+    @DisplayName("A username already taken is refused")
+    void duplicateUsername() {
+        when(userRepository.existsByUsername("gv@example.com")).thenReturn(true);
 
-        // Act
-        UserDTO result = userService.getUser("user-123");
-
-        // Assert
-        assertThat(result).isNotNull();
-        assertThat(result.getUsername()).isEqualTo("testuser");
-        verify(userRepository).findById("user-123");
-        verify(userMapper).toUserResponse(testUser);
+        assertThatThrownBy(() -> userService.createUser(
+                UserCreationRequest.builder().username("GV@example.com").role(Role.TEACHER).build()))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.USER_EXISTED);
     }
 
     @Test
-    @DisplayName("Should throw exception when user not found")
-    void testGetUserNotFound() {
-        // Arrange
-        when(userRepository.findById("invalid-id")).thenReturn(Optional.empty());
+    @DisplayName("Reset password sets a new temporary password, clears the temporary lock and logs it")
+    void resetPassword() {
+        User user = User.builder().id("u1").username("gv@example.com").passwordHash("old").role(Role.TEACHER)
+                .failedLoginCount(3).lockedUntil(Instant.now().plusSeconds(600)).build();
+        when(userRepository.findById("u1")).thenReturn(Optional.of(user));
 
-        // Act & Assert
-        assertThatThrownBy(() -> userService.getUser("invalid-id"))
-                .isInstanceOf(AppException.class);
-        verify(userRepository).findById("invalid-id");
+        UserCredentialDTO result = userService.resetPassword("u1");
+
+        assertThat(passwordEncoder.matches(result.getTemporaryPassword(), user.getPasswordHash())).isTrue();
+        assertThat(user.isMustChangePassword()).isTrue();
+        assertThat(user.getLockedUntil()).isNull();
+        assertThat(user.getFailedLoginCount()).isZero();
+        verify(auditService).record(eq(AuditAction.RESET_PASSWORD), eq("users"), eq("u1"),
+                any(UserSnapshot.class), any(UserSnapshot.class));
     }
 
     @Test
-    @DisplayName("Should get all users successfully")
-    void testGetUsersSuccess() {
-        // Arrange
-        List<User> users = Arrays.asList(testUser, testUser);
-        when(userRepository.findAll()).thenReturn(users);
-        when(userMapper.toUserResponse(any(User.class))).thenReturn(userDTO);
+    @DisplayName("An Admin can't lock their own account")
+    void cannotLockSelf() {
+        User me = User.builder().id("me").username("admin").role(Role.ADMIN).build();
+        when(userRepository.findById("me")).thenReturn(Optional.of(me));
+        when(currentUserProvider.getCurrentUser()).thenReturn(me);
 
-        // Act
-        List<UserDTO> result = userService.getUsers();
-
-        // Assert
-        assertThat(result).isNotNull();
-        assertThat(result).hasSize(2);
-        verify(userRepository).findAll();
-        verify(userMapper, times(2)).toUserResponse(any(User.class));
+        assertThatThrownBy(() -> userService.lockUser("me"))
+                .extracting("errorCode").isEqualTo(ErrorCode.CANNOT_LOCK_SELF);
+        assertThat(me.getStatus()).isEqualTo(UserStatus.ACTIVE);
     }
 
     @Test
-    @DisplayName("Should delete user successfully")
-    void testDeleteUserSuccess() {
-        // Act
-        userService.deleteUser("user-123");
+    @DisplayName("Unknown id gives USER_NOT_FOUND")
+    void unknownUser() {
+        when(userRepository.findById(anyString())).thenReturn(Optional.empty());
 
-        // Assert
-        verify(userRepository).deleteById("user-123");
-    }
-
-    @Test
-    @DisplayName("Should get user information successfully")
-    void testGetMyInfoSuccess() {
-        // Note: This test requires SecurityContextHolder setup which is complex
-        // In a real application, use @WithMockUser annotation or configure SecurityContext properly
-        // For now, we skip testing this method as it depends on Spring Security context
-        
-        // This test demonstrates the complexity of testing SecurityContext-dependent methods
-        // Best practice: Extract SecurityContext dependency into a service and mock it
+        assertThatThrownBy(() -> userService.getUser("missing"))
+                .extracting("errorCode").isEqualTo(ErrorCode.USER_NOT_FOUND);
     }
 }
-
-
-
-

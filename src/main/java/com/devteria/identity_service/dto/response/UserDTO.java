@@ -1,10 +1,11 @@
 package com.devteria.identity_service.dto.response;
 
+import com.devteria.identity_service.enums.Role;
+import com.devteria.identity_service.enums.UserStatus;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
-import java.time.LocalDate;
-import java.util.Set;
+import java.time.Instant;
 
 @Data
 @Builder
@@ -14,8 +15,13 @@ import java.util.Set;
 public class UserDTO {
     String id;
     String username;
-    String firstName;
-    String lastName;
-    LocalDate dob;
-    Set<RoleDTO> roles;
+    Role role;
+    UserStatus status;
+    boolean mustChangePassword;
+    Instant lockedUntil;
+    Instant lastLogin;
+    Instant createdAt;
+    String fullName;
+    String phone;
+    String email;
 }

@@ -17,3 +17,12 @@ spring:
     signingKey: "32f246e932823105f0707c4a85648d72623d3183ea74944ec205842751af539a"
     token-duration: 3600 #seconds
     refreshable-duration: 3600 #seconds
+
+app:
+  security:
+    max-failed-logins: 5      # BR-02: số lần đăng nhập sai liên tiếp trước khi khóa tạm
+    lock-duration: 15m        # BR-02: thời gian khóa tạm
+    min-password-length: 8
+  init:
+    admin-username: admin     # tài khoản ADMIN đầu tiên, tạo khi chưa có ADMIN nào
+    admin-password: admin     # bắt buộc đổi ở lần đăng nhập đầu
