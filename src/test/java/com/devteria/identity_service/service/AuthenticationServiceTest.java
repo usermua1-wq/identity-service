@@ -1,17 +1,22 @@
 package com.devteria.identity_service.service;
 
 import com.devteria.identity_service.dto.request.AuthenticationRequest;
+import com.devteria.identity_service.dto.request.VerifyTokenRequest;
 import com.devteria.identity_service.dto.response.AuthenticationDTO;
+import com.devteria.identity_service.entity.InvalidatedToken;
 import com.devteria.identity_service.entity.Permission;
 import com.devteria.identity_service.entity.Role;
 import com.devteria.identity_service.entity.User;
 import com.devteria.identity_service.exception.AppException;
+import com.devteria.identity_service.exception.ErrorCode;
 import com.devteria.identity_service.repository.InvalidatedTokenRepository;
 import com.devteria.identity_service.repository.UserRepository;
+import com.devteria.identity_service.util.TestTokens;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -19,9 +24,12 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.*;
 
+import static java.time.temporal.ChronoUnit.DAYS;
+import static java.time.temporal.ChronoUnit.HOURS;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -32,6 +40,8 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 @DisplayName("AuthenticationService Tests")
 class AuthenticationServiceTest {
+
+    private static final String SIGNING_KEY = "your-256-bit-secret-key-for-hs512-algorithm-minimum-32-bytes-required";
 
     @Mock
     private UserRepository userRepository;
@@ -50,8 +60,7 @@ class AuthenticationServiceTest {
     @BeforeEach
     void setUp() {
         // Initialize JWT configuration properties with proper length for HS512 (minimum 32 bytes)
-        String signingKey = "your-256-bit-secret-key-for-hs512-algorithm-minimum-32-bytes-required";
-        ReflectionTestUtils.setField(authenticationService, "SIGNED_KEY", signingKey);
+        ReflectionTestUtils.setField(authenticationService, "SIGNED_KEY", SIGNING_KEY);
         ReflectionTestUtils.setField(authenticationService, "TOKEN_DURATION", 3600L);
         ReflectionTestUtils.setField(authenticationService, "REFRESHABLE_DURATION", 604800L);
 
@@ -255,6 +264,96 @@ class AuthenticationServiceTest {
         // Assert
         assertThat(result.getToken()).isNotNull();
         assertThat(result.isAuthenticated()).isTrue();
+    }
+
+    // ---- Token checks: forged and expired tokens ----
+
+    @Test
+    @DisplayName("verifyToken accepts a correctly signed, unexpired token")
+    void testVerifyTokenAcceptsValidToken() throws Exception {
+        String token = authenticationService.generateToken(testUser);
+
+        assertThat(authenticationService.verifyToken(tokenRequest(token)).isValid()).isTrue();
+    }
+
+    @Test
+    @DisplayName("verifyToken rejects an expired token, even when it is correctly signed")
+    void testVerifyTokenRejectsExpiredToken() throws Exception {
+        Instant twoHoursAgo = Instant.now().minus(2, HOURS);
+        String token = TestTokens.sign(SIGNING_KEY, "testuser", twoHoursAgo, twoHoursAgo.plus(1, HOURS));
+
+        assertThat(authenticationService.verifyToken(tokenRequest(token)).isValid()).isFalse();
+    }
+
+    @Test
+    @DisplayName("verifyToken rejects a token signed with another key")
+    void testVerifyTokenRejectsForgedToken() throws Exception {
+        Instant now = Instant.now();
+        String token = TestTokens.sign(TestTokens.OTHER_KEY, "testuser", now, now.plus(1, HOURS));
+
+        assertThat(authenticationService.verifyToken(tokenRequest(token)).isValid()).isFalse();
+    }
+
+    @Test
+    @DisplayName("refreshToken won't swap a forged token for a real one")
+    void testRefreshRejectsForgedToken() {
+        // The attack: sign a token for "admin" with any key, dated so its refresh window has passed.
+        Instant longAgo = Instant.now().minus(30, DAYS);
+        String forged = TestTokens.sign(TestTokens.OTHER_KEY, "admin", longAgo, longAgo.plus(1, HOURS));
+
+        assertThatThrownBy(() -> authenticationService.refreshToken(tokenRequest(forged)))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.UNAUTHENTICATED);
+        verify(invalidatedTokenRepository, never()).save(any());
+        verifyNoInteractions(userRepository);
+    }
+
+    @Test
+    @DisplayName("refreshToken rejects a correctly signed token after its refresh window")
+    void testRefreshRejectsTokenPastRefreshWindow() {
+        // REFRESHABLE_DURATION is 7 days in these tests.
+        Instant longAgo = Instant.now().minus(30, DAYS);
+        String token = TestTokens.sign(SIGNING_KEY, "testuser", longAgo, longAgo.plus(1, HOURS));
+
+        assertThatThrownBy(() -> authenticationService.refreshToken(tokenRequest(token)))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.UNAUTHENTICATED);
+        verify(invalidatedTokenRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("refreshToken accepts an expired token inside its refresh window, and revokes it")
+    void testRefreshAcceptsExpiredTokenInsideWindow() throws Exception {
+        Instant twoHoursAgo = Instant.now().minus(2, HOURS);
+        String token = TestTokens.sign(SIGNING_KEY, "testuser", twoHoursAgo, twoHoursAgo.plus(1, HOURS));
+        when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(testUser));
+
+        AuthenticationDTO result = authenticationService.refreshToken(tokenRequest(token));
+
+        assertThat(result.isAuthenticated()).isTrue();
+        assertThat(result.getToken()).isNotEqualTo(token);
+        assertRevoked(token);
+    }
+
+    @Test
+    @DisplayName("logout revokes an expired token that could still be refreshed")
+    void testLogoutRevokesExpiredTokenInsideRefreshWindow() throws Exception {
+        Instant twoHoursAgo = Instant.now().minus(2, HOURS);
+        String token = TestTokens.sign(SIGNING_KEY, "testuser", twoHoursAgo, twoHoursAgo.plus(1, HOURS));
+
+        authenticationService.logout(tokenRequest(token));
+
+        assertRevoked(token);
+    }
+
+    private static VerifyTokenRequest tokenRequest(String token) {
+        return VerifyTokenRequest.builder().token(token).build();
+    }
+
+    private void assertRevoked(String token) {
+        ArgumentCaptor<InvalidatedToken> saved = ArgumentCaptor.forClass(InvalidatedToken.class);
+        verify(invalidatedTokenRepository).save(saved.capture());
+        assertThat(saved.getValue().getId()).isEqualTo(TestTokens.jwtId(token));
     }
 }
 

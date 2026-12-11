@@ -67,7 +67,8 @@ public class AuthenticationService {
 
     public void logout(VerifyTokenRequest request) throws ParseException, JOSEException {
         try {
-            var signedToken = verify(request.getToken(), false);
+            // Accept any token that could still be refreshed, so logging out also stops it being refreshed.
+            var signedToken = verify(request.getToken(), true);
             String jti = signedToken.getJWTClaimsSet().getJWTID();
             Date expirationTime = signedToken.getJWTClaimsSet().getExpirationTime();
             InvalidatedToken invalidatedToken = InvalidatedToken.builder()
@@ -160,18 +161,22 @@ public class AuthenticationService {
         byte[] secretBytes = SIGNED_KEY.getBytes();
         JWSVerifier verifier = new MACVerifier(secretBytes);
         SignedJWT signedJWT = SignedJWT.parse(token);
-        Date expiration;
-        if(isRefresh){
-            expiration = new Date(signedJWT.getJWTClaimsSet().getIssueTime()
-                    .toInstant().plus(REFRESHABLE_DURATION, ChronoUnit.SECONDS).toEpochMilli());
-        }else {
-            expiration = signedJWT.getJWTClaimsSet().getExpirationTime();
-        }
-        var verified = signedJWT.verify(verifier);
-        if(!verified && expiration.after(new Date())){
+
+        // Check the signature first: nothing in the claims can be trusted until it passes.
+        if (!signedJWT.verify(verifier)) {
             throw new AppException(ErrorCode.UNAUTHENTICATED);
         }
-        if(invalidatedTokenRepository.existsById(signedJWT.getJWTClaimsSet().getJWTID())){
+
+        // A refresh is allowed until issue time + REFRESHABLE_DURATION; anything else needs an unexpired token.
+        JWTClaimsSet claims = signedJWT.getJWTClaimsSet();
+        Date expiration = isRefresh
+                ? new Date(claims.getIssueTime().toInstant().plus(REFRESHABLE_DURATION, ChronoUnit.SECONDS).toEpochMilli())
+                : claims.getExpirationTime();
+        if (!expiration.after(new Date())) {
+            throw new AppException(ErrorCode.UNAUTHENTICATED);
+        }
+
+        if (invalidatedTokenRepository.existsById(claims.getJWTID())) {
             throw new AppException(ErrorCode.UNAUTHENTICATED);
         }
         return signedJWT;
