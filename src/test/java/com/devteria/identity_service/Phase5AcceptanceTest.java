@@ -60,6 +60,11 @@ class Phase5AcceptanceTest {
     @Autowired UserRepository userRepository;
     @Autowired AuditLogRepository auditLogRepository;
     @Autowired InvalidatedTokenRepository invalidatedTokenRepository;
+    @Autowired AnnouncementRecipientRepository announcementRecipientRepository;
+    @Autowired AnnouncementRepository announcementRepository;
+    @Autowired MessageRepository messageRepository;
+    @Autowired ConversationRepository conversationRepository;
+    @Autowired AppSettingRepository appSettingRepository;
     @Autowired TestScoreRepository testScoreRepository;
     @Autowired ClassTestRepository classTestRepository;
     @Autowired HomeworkResultRepository homeworkResultRepository;
@@ -126,6 +131,11 @@ class Phase5AcceptanceTest {
 
     @AfterEach
     void clean() {
+        announcementRecipientRepository.deleteAll();
+        announcementRepository.deleteAll();
+        messageRepository.deleteAll();
+        conversationRepository.deleteAll();
+        appSettingRepository.deleteAll();
         testScoreRepository.deleteAll();
         classTestRepository.deleteAll();
         homeworkResultRepository.deleteAll();

@@ -2,6 +2,13 @@ package com.devteria.identity_service.service;
 
 import com.devteria.identity_service.dto.response.AttendanceCounts;
 import com.devteria.identity_service.dto.response.AttendanceReportDTO;
+import com.devteria.identity_service.dto.response.ClassOccupancyReportDTO;
+import com.devteria.identity_service.dto.response.StudentFlowReportDTO;
+import com.devteria.identity_service.entity.Enrollment;
+import com.devteria.identity_service.entity.Student;
+import com.devteria.identity_service.enums.EnrollmentStatus;
+import com.devteria.identity_service.repository.ClassRepository;
+import com.devteria.identity_service.repository.EnrollmentRepository;
 import com.devteria.identity_service.dto.response.TeacherBriefDTO;
 import com.devteria.identity_service.dto.response.TeachingReportDTO;
 import com.devteria.identity_service.entity.Attendance;
@@ -34,6 +41,9 @@ public class ReportService {
     AttendanceRepository attendanceRepository;
     SessionRepository sessionRepository;
     TeacherRepository teacherRepository;
+    ClassRepository classRepository;
+    EnrollmentRepository enrollmentRepository;
+    java.time.Clock clock;
 
     @Transactional(readOnly = true)
     public AttendanceReportDTO attendance(LocalDate from, LocalDate to, String classId) {
@@ -56,6 +66,61 @@ public class ReportService {
                 .sorted(Comparator.comparing(AttendanceReportDTO.Row::name))
                 .toList();
         return new AttendanceReportDTO(from, to, classes, students);
+    }
+
+    /** AD-12: seats per class that isn't closed, by class name. */
+    @Transactional(readOnly = true)
+    public ClassOccupancyReportDTO classes() {
+        LocalDate today = LocalDate.now(clock);
+        List<ClassOccupancyReportDTO.Row> rows = classRepository.findAllOpen().stream()
+                .map(c -> {
+                    Map<EnrollmentStatus, Long> counts = enrollmentRepository
+                            .findByClassId(c.getId(), ScheduleRules.CURRENT).stream()
+                            .collect(Collectors.groupingBy(Enrollment::getStatus, Collectors.counting()));
+                    long trial = counts.getOrDefault(EnrollmentStatus.TRIAL, 0L);
+                    long active = counts.getOrDefault(EnrollmentStatus.ACTIVE, 0L);
+                    long seated = trial + active;
+                    return new ClassOccupancyReportDTO.Row(c.getId(), c.getName(), c.getSubject().getName(),
+                            c.getTeacher().getUser().getFullName(), c.statusOn(today), c.getMaxStudents(), trial,
+                            active, counts.getOrDefault(EnrollmentStatus.ON_HOLD, 0L), seated,
+                            Math.max(0, c.getMaxStudents() - seated));
+                })
+                .sorted(Comparator.comparing(ClassOccupancyReportDTO.Row::className))
+                .toList();
+        return new ClassOccupancyReportDTO(rows, rows.stream().mapToLong(ClassOccupancyReportDTO.Row::seated).sum(),
+                rows.stream().mapToLong(ClassOccupancyReportDTO.Row::maxStudents).sum());
+    }
+
+    /** AD-12: students new to the center and students who left it, in one month. */
+    @Transactional(readOnly = true)
+    public StudentFlowReportDTO studentFlow(YearMonth month) {
+        Map<Student, List<Enrollment>> byStudent = enrollmentRepository.findAllWithStudentAndClass().stream()
+                .collect(Collectors.groupingBy(Enrollment::getStudent));
+        List<StudentFlowReportDTO.Row> newRows = new ArrayList<>();
+        List<StudentFlowReportDTO.Row> leftRows = new ArrayList<>();
+        byStudent.forEach((student, list) -> {
+            LocalDate first = list.stream().map(Enrollment::getJoinedAt).min(Comparator.naturalOrder()).orElse(null);
+            if (first != null && YearMonth.from(first).equals(month)) {
+                newRows.add(new StudentFlowReportDTO.Row(student.getId(), student.getCode(), student.getFullName(),
+                        first, classNames(list.stream().filter(e -> YearMonth.from(e.getJoinedAt()).equals(month)))));
+            }
+            boolean anyOpen = list.stream().anyMatch(e -> e.getStatus() != EnrollmentStatus.LEFT);
+            LocalDate last = list.stream().map(Enrollment::getLeftAt).filter(Objects::nonNull)
+                    .max(Comparator.naturalOrder()).orElse(null);
+            if (!anyOpen && last != null && YearMonth.from(last).equals(month)) {
+                leftRows.add(new StudentFlowReportDTO.Row(student.getId(), student.getCode(), student.getFullName(),
+                        last, classNames(list.stream().filter(e -> last.equals(e.getLeftAt())))));
+            }
+        });
+        Comparator<StudentFlowReportDTO.Row> order = Comparator.comparing(StudentFlowReportDTO.Row::date)
+                .thenComparing(StudentFlowReportDTO.Row::studentCode);
+        newRows.sort(order);
+        leftRows.sort(order);
+        return new StudentFlowReportDTO(month.toString(), newRows, leftRows);
+    }
+
+    private static String classNames(java.util.stream.Stream<Enrollment> enrollments) {
+        return enrollments.map(e -> e.getClazz().getName()).distinct().sorted().collect(Collectors.joining(", "));
     }
 
     /** Sessions with status DONE in the month, counted for the teacher who taught them (the substitute, if any). */

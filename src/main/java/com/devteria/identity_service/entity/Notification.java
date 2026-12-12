@@ -40,6 +40,9 @@ public class Notification {
 
     String invoiceId;
 
+    /** Phase 6: the announcement this notification delivers. */
+    String announcementId;
+
     @Column(nullable = false)
     Instant createdAt;
 

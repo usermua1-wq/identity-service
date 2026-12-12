@@ -259,7 +259,9 @@ export type NotificationType =
   | 'TEST_PUBLISHED'
   | 'SCORE_CHANGED'
   | 'LOW_SCORE'
-  | 'HOMEWORK_MISSED';
+  | 'HOMEWORK_MISSED'
+  | 'PAYMENT_DUE_SOON'
+  | 'ANNOUNCEMENT';
 
 export interface Session {
   id: string;
@@ -372,6 +374,7 @@ export interface AppNotification {
   studentId?: string | null;
   sessionId?: string | null;
   invoiceId?: string | null;
+  announcementId?: string | null;
   createdAt: string;
   readAt?: string | null;
 }
@@ -628,4 +631,157 @@ export interface ClassStats {
   frequentAbsences: number;
   tests: ClassTest[];
   students: { studentId: string; code: string; fullName: string; scores: (number | null)[]; absences: number; absentOften: boolean }[];
+}
+
+// ----- Phase 6: announcements, messages, reports, settings, backups -----
+
+export type AnnouncementScope = 'ALL' | 'CLASS' | 'SUBJECT' | 'DEBTORS';
+export type AnnouncementAudience = 'FAMILIES' | 'TEACHERS' | 'BOTH';
+export type AnnouncementStatus = 'SCHEDULED' | 'SENT' | 'CANCELLED';
+
+export interface AnnouncementInput {
+  title: string;
+  content: string;
+  attachment?: string | null;
+  scope: AnnouncementScope;
+  scopeRef?: string | null;
+  audience?: AnnouncementAudience | null;
+  requireAck: boolean;
+  scheduledAt?: string | null;
+}
+
+export interface Announcement {
+  id: string;
+  title: string;
+  content: string;
+  attachment?: string | null;
+  scope: AnnouncementScope;
+  scopeRef?: string | null;
+  scopeName: string;
+  audience?: AnnouncementAudience | null;
+  requireAck: boolean;
+  scheduledAt?: string | null;
+  sentAt?: string | null;
+  status: AnnouncementStatus;
+  senderName: string;
+  createdAt: string;
+  recipients: number;
+  read: number;
+  acknowledged: number;
+}
+
+export interface AnnouncementRecipient {
+  userId: string;
+  username: string;
+  fullName?: string | null;
+  role: Role;
+  readAt?: string | null;
+  ackAt?: string | null;
+}
+
+export interface AnnouncementDetail {
+  announcement: Announcement;
+  recipients: AnnouncementRecipient[];
+}
+
+export interface ReceivedAnnouncement {
+  id: string;
+  title: string;
+  content: string;
+  attachment?: string | null;
+  senderName: string;
+  scopeName: string;
+  requireAck: boolean;
+  sentAt: string;
+  readAt?: string | null;
+  ackAt?: string | null;
+}
+
+export interface Contact {
+  userId: string;
+  name: string;
+  role: Role;
+  detail?: string | null;
+}
+
+export interface Conversation {
+  id: string;
+  otherUserId: string;
+  otherName: string;
+  otherRole: Role;
+  otherDetail?: string | null;
+  lastMessage?: string | null;
+  lastMessageAt?: string | null;
+  unread: number;
+  canSend: boolean;
+}
+
+export interface ChatMessage {
+  id: number;
+  senderId: string;
+  mine: boolean;
+  content: string;
+  createdAt: string;
+  readAt?: string | null;
+}
+
+export type SettingKey =
+  | 'ABSENCE_NOTICE_LEAD_MINUTES'
+  | 'MAX_MAKEUPS_PER_MONTH'
+  | 'ATTENDANCE_EDIT_HOURS'
+  | 'INVOICE_DAY'
+  | 'INVOICE_DUE_DAYS'
+  | 'FEE_REMINDER_DAYS'
+  | 'LOW_SCORE_PERCENT'
+  | 'FREQUENT_ABSENCES';
+
+export interface Setting {
+  key: SettingKey;
+  value: number;
+  defaultValue: number;
+  min: number;
+  max: number;
+  changed: boolean;
+  updatedAt?: string | null;
+  updatedBy?: string | null;
+}
+
+export interface ClassOccupancyRow {
+  classId: string;
+  className: string;
+  subjectName: string;
+  teacherName?: string | null;
+  status: ClassStatus;
+  maxStudents: number;
+  trial: number;
+  active: number;
+  onHold: number;
+  seated: number;
+  free: number;
+}
+
+export interface ClassOccupancyReport {
+  classes: ClassOccupancyRow[];
+  seated: number;
+  capacity: number;
+}
+
+export interface StudentFlowRow {
+  studentId: string;
+  studentCode: string;
+  studentName: string;
+  date: string;
+  classes: string;
+}
+
+export interface StudentFlowReport {
+  month: string;
+  newStudents: StudentFlowRow[];
+  leftStudents: StudentFlowRow[];
+}
+
+export interface Backup {
+  name: string;
+  size: number;
+  createdAt?: string | null;
 }

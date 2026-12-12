@@ -25,7 +25,9 @@ Nhận xét sau buổi chỉ viết được khi buổi học đã bắt đầu 
 | 3. Buổi học | ✅ Xong phần code (2026-12-12), nhánh `phase-3` (tách từ `phase-2`) | Đạt 6/7 tiêu chí tự động; tiêu chí "điểm danh 20 học sinh dưới 1 phút" cần thử tay trên điện thoại. 183 test backend + 9 test frontend. **Chưa xem giao diện trên trình duyệt** |
 | 4. Học phí | ✅ Xong phần code (2026-12-12), nhánh `phase-4` (tách từ `develop`) | Đạt 7/7 tiêu chí nghiệm thu; 199 test backend + 11 test frontend. **Chưa xem giao diện trên trình duyệt** |
 | 5. Học tập | ✅ Xong phần code (2026-12-12), nhánh `phase-5` (tách từ `develop`) | Đạt 5/5 tiêu chí nghiệm thu; 209 test backend + 14 test frontend. **Chưa xem giao diện trên trình duyệt** |
-| 6. Hoàn thiện | ⏭️ Việc tiếp theo | Chưa bắt đầu |
+| 6. Hoàn thiện | ✅ Xong phần code (2026-12-12), nhánh `phase-6` (tách từ `develop`) | Đạt 6/6 tiêu chí nghiệm thu; 181 test backend + 14 test frontend. **Chưa xem giao diện trên trình duyệt** |
+
+Số test ghi ở các dòng giai đoạn 4 và 5 (199, 209) bị đếm dư. Đếm lại ngày 2026-12-12 (so với HEAD, không test nào bị mất): sau giai đoạn 5 có 167 test, sau giai đoạn 6 có 181.
 
 ## Việc tiếp theo
 
@@ -33,7 +35,9 @@ Nhận xét sau buổi chỉ viết được khi buổi học đã bắt đầu 
 2. Đã merge (fast-forward) giai đoạn 1–4 vào `develop` và push `develop`, `phase-3`, `phase-4` lên remote `identity` (2026-12-12). Nhánh `phase-1`, `phase-2` chỉ có ở máy. Các giai đoạn sau tách nhánh từ `develop`.
 3. Xem lại các quyết định "tôi tự quyết" của giai đoạn 3, 4 và 5 ở dưới.
 4. Đã merge (fast-forward) giai đoạn 5 vào `develop` và push `develop`, `phase-5` lên remote `identity` (2026-12-12).
-5. Giai đoạn 6: đọc `spec/phase-6-hoan-thien.md`, lập kế hoạch và đợi người dùng đồng ý.
+5. Giai đoạn 6 đã xong trên nhánh `phase-6`, **chưa merge, chưa push**. Xem giao diện: gửi thông báo (hẹn giờ, xem tỉ lệ đã đọc), tin nhắn trên điện thoại, Cấu hình, Sao lưu, Báo cáo kèm nút Xuất Excel.
+6. Muốn gửi email thật: điền `spring.mail.*` (máy chủ SMTP) trong `application.yaml` và đặt `app.mail.enabled: true`.
+7. Còn để sau: import Excel học sinh / giáo viên (người dùng chọn để sau).
 
 ## Quyết định đã chốt (spec chưa nói rõ)
 
@@ -137,6 +141,35 @@ Nhận xét sau buổi chỉ viết được khi buổi học đã bắt đầu 
 - **Nhật ký buổi học** của gia đình: các buổi trong tháng đã bắt đầu và không bị hủy, kèm nội dung buổi, điểm danh và nhận xét.
 - Hạn nộp bài tập không được trước ngày giao (mã 1036).
 
+### Giai đoạn 6 (người dùng chốt ngày 2026-12-12)
+
+- **Sao lưu:** Admin bấm nút để sao lưu và tải về tệp `.sql` (mysqldump); server còn tự sao lưu mỗi đêm vào thư mục `backups/`, giữ 7 bản gần nhất. **Khôi phục làm tay** bằng lệnh `mysql`, không có nút khôi phục.
+- **Email:** có gửi email (SMTP) bên cạnh thông báo trong web; bật/tắt bằng `app.mail.enabled` (mặc định tắt cho tới khi có SMTP thật).
+- **Import Excel:** để sau, không làm ở giai đoạn 6.
+- **Thông báo "toàn trung tâm":** Admin chọn người nhận khi gửi: gia đình, giáo viên, hoặc cả hai.
+
+### Giai đoạn 6 (tôi tự quyết khi viết code, chưa hỏi người dùng; hãy xem lại)
+
+- **Người nhận thông báo** được chốt lúc gửi (bảng `announcement_recipients`, là "AnnouncementRead" của spec), nên tỉ lệ đã đọc không đổi khi lớp thay đổi sau đó. Không gửi cho chính người gửi.
+  - Theo lớp / theo môn: gia đình có con **đang** học lớp đó (học thử, đang học, bảo lưu); học sinh đã nghỉ không nhận. Theo môn là mọi lớp chưa đóng của môn đó.
+  - "Còn nợ": gia đình có phiếu mới nhất còn nợ (cùng cách tính với màn Công nợ), kể cả học sinh đã nghỉ.
+  - Toàn trung tâm: gia đình có con đang học, và/hoặc giáo viên đang cộng tác.
+  - Chỉ tài khoản đang hoạt động (không bị khóa) mới nhận.
+- **Giáo viên** chỉ gửi "theo lớp" cho lớp mình dạy; mọi phạm vi khác trả 403.
+- Mỗi thông báo cũng là một dòng trong chuông thông báo (`ANNOUNCEMENT`). Đọc ở chuông hay ở mục "Thông báo chung" đều tính là đã đọc. "Xác nhận đã đọc" cũng tính là đã đọc.
+- **Hẹn giờ:** job chạy mỗi phút (`app.announcements.send-cron`). Thông báo hẹn giờ hủy được trước khi gửi; đã gửi thì không thu hồi.
+- **Tin nhắn (BR-15):**
+  - Mỗi cặp gia đình – giáo viên (hoặc Admin) có một cuộc trò chuyện. Giáo viên "đang dạy con" là giáo viên của lớp chưa đóng mà con đang học (dạy thay không tính).
+  - Kiểm tra lại ở mỗi tin nhắn: khi giáo viên thôi dạy thì vẫn đọc được lịch sử nhưng không gửi thêm.
+  - Giáo viên không nhắn cho nhau hay cho Admin; gia đình không nhắn cho nhau.
+  - Không dùng kết nối thời gian thực: màn tin nhắn tự tải lại mỗi 5 giây. Tin nhắn không tạo thông báo trong chuông và không gửi email.
+- **Email** gửi sau khi lưu xong dữ liệu, chạy nền; lỗi gửi email chỉ ghi log, không làm hỏng thao tác chính. Gửi cho mọi tài khoản có địa chỉ email, cho mọi loại thông báo trong chuông.
+- **Cảnh báo học phí sắp đến hạn** (`PAYMENT_DUE_SOON`): mỗi phiếu báo một lần khi còn 3 ngày (cấu hình được, 0 là tắt), chạy cùng job 7h30 với quá hạn.
+- **Cấu hình (AD-13)** lưu ở bảng `app_settings`; giá trị trong `application.yaml` chỉ còn là mặc định. Có 8 tham số: hạn báo nghỉ, số buổi bù tối đa, thời hạn sửa điểm danh, ngày lập phiếu thu, hạn đóng, nhắc trước hạn, ngưỡng điểm thấp, ngưỡng vắng nhiều. Mỗi lần đổi ghi nhật ký. Ngày lập phiếu từ 1 đến 28. **Job lập phiếu giờ chạy 2h sáng mỗi ngày** và chỉ lập vào ngày đã cấu hình.
+- **Báo cáo mới:** sĩ số và chỗ trống (lớp chưa đóng); học sinh mới (lần đầu vào học ở trung tâm trong tháng) và nghỉ (lớp cuối cùng kết thúc trong tháng, không còn lớp nào; chuyển lớp không tính).
+- **Xuất Excel** (Apache POI, chỉ Admin): sĩ số lớp, học sinh mới / nghỉ, chuyên cần, doanh thu, công nợ, số buổi dạy. Mỗi file dùng đúng hàm tính của màn hình tương ứng.
+- **Sao lưu:** đường dẫn mysqldump ở `app.backup.mysqldump` (máy này dùng bản đi kèm MySQL Workbench). Mật khẩu CSDL truyền qua biến môi trường, không nằm trên dòng lệnh. Chỉ tải được tệp tên `backup-yyyyMMdd-HHmmss.sql` trong thư mục sao lưu.
+
 ## Giai đoạn 2: đã làm gì
 
 - **Backend:** entity `Subject`, `Level`, `Room`, `Teacher`, `Student`, `AccountStudent`, `Clazz` (bảng `classes`), `ClassSchedule`, `Enrollment`. Service `CatalogService`, `TeacherService`, `StudentService`, `ClassService`, `EnrollmentService`, `TeacherPortalService`, `FamilyPortalService`. Logic BR-03 và BR-04 nằm ở `ScheduleRules` và `Schedules`. `DefaultDataScopeService` đã tra cứu thật theo vai trò. Snapshot cho nhật ký nằm ở `AuditSnapshots`. Mã lỗi mới từ 1021 đến 1050.
@@ -229,6 +262,32 @@ Nhận xét sau buổi chỉ viết được khi buổi học đã bắt đầu 
   5. ✅ API trả điểm theo thứ tự ngày kiểm tra dù nhập không theo thứ tự; hàm dựng biểu đồ (`progressSeries`) cũng xếp theo ngày (test frontend).
 - **Chạy thử trên MySQL:** khởi động tạo các bảng mới; API học tập của lớp mẫu trả về đúng (chưa có dữ liệu).
 
+## Giai đoạn 6: đã làm gì
+
+- **Backend:**
+  - Entity: `Announcement`, `AnnouncementRecipient`, `Conversation`, `Message`, `AppSetting`; cột mới `Notification.announcementId`, `Invoice.dueSoonAt`.
+  - Service: `AnnouncementService` (+ `AnnouncementJobs`), `MessageService`, `SettingsService`, `ExcelExportService`, `BackupService` (+ `BackupJobs`), `NotificationMailer` / `SmtpMailGateway` (email). `ReportService` có thêm báo cáo sĩ số và học sinh mới / nghỉ.
+  - Cấu hình: `app.mail.*`, `app.backup.*`, `app.announcements.*`, `app.fees.invoice-day` và `reminder-days`.
+  - Thư viện mới: `spring-boot-starter-mail`, `poi-ooxml`. Mã lỗi mới từ 1086 đến 1094.
+- **API:**
+  - `/admin/announcements` và `/teacher/announcements` (kèm `/{id}`, `/{id}/cancel`); `/me/announcements` (kèm `/{id}/read`, `/{id}/ack`)
+  - `/me/contacts`, `/me/conversations` (kèm `/unread-count`, `/{id}/messages`)
+  - `/admin/settings`, `/admin/backups` (kèm `/{name}` để tải)
+  - `/admin/reports/classes`, `/admin/reports/students?month=`, `/admin/reports/{type}/export`
+- **Frontend:**
+  - Admin: Gửi thông báo (soạn, hẹn giờ, xem tỉ lệ đã đọc và từng người nhận); Báo cáo có thêm các tab Sĩ số lớp, Học sinh mới / nghỉ, Công nợ, và nút Xuất Excel ở mọi tab; Cấu hình; Sao lưu.
+  - Giáo viên: Thông báo lớp.
+  - Mọi vai trò: Trung tâm thông báo (tab "Cảnh báo & nhắc nhở" và tab "Thông báo chung" có nút xác nhận); Tin nhắn (danh sách bên trái, khung chat bên phải; trên điện thoại hiện từng phần).
+- **Kết quả các tiêu chí nghiệm thu** (`Phase6AcceptanceTest`, `NotificationMailerTest`, `BackupServiceTest`):
+  1. ✅ Thông báo theo lớp chỉ đến gia đình có con đang học lớp đó (học sinh đã nghỉ và lớp khác không nhận); "còn nợ" chỉ đến gia đình còn nợ, kể cả học sinh đã nghỉ; theo môn và toàn trung tâm (gia đình / giáo viên / cả hai) đúng người. Giáo viên chỉ gửi được cho lớp mình (403 với lớp khác, "còn nợ", toàn trung tâm).
+  2. ✅ Thông báo hẹn giờ không gửi lúc 9:59, gửi đúng 10:00 và chỉ một lần; thống kê đã đọc / đã xác nhận đúng sau từng thao tác (đọc hai lần tính một, đọc ở chuông cũng tính); hủy trước giờ thì không gửi.
+  3. ✅ Gia đình nhận 403 (mã 1090) khi nhắn cho giáo viên không dạy con mình; giáo viên cũng không mở được trò chuyện với gia đình lớp khác; người ngoài không đọc được cuộc trò chuyện; khi học sinh nghỉ lớp thì không gửi thêm được, lịch sử vẫn còn.
+  4. ✅ Trung tâm thông báo của một gia đình có đủ: phiếu thu, vắng không báo, điểm thấp, bài tập chưa làm, sắp đến hạn học phí (một lần), quá hạn học phí.
+  5. ✅ Doanh thu và công nợ khớp số liệu phiếu và thanh toán của giai đoạn 4; file Excel mở được bằng POI và số trong file khớp màn hình; giáo viên nhận 403 khi xuất.
+  6. ✅ Đổi thời hạn sửa điểm danh (24 → 48 giờ) và hạn đóng học phí (10 → 5 ngày) có hiệu lực ngay, về mặc định cũng vậy; giá trị ngoài khoảng bị từ chối (1086) và không đổi gì; mọi thay đổi ghi nhật ký.
+  - Email: chỉ gửi khi bật, nội dung giống thông báo trong web, lỗi SMTP không làm hỏng thao tác (test đơn vị).
+- **Chạy thử trên MySQL:** khởi động tạo các bảng mới; sao lưu thật bằng mysqldump ra tệp 73 KB trong `backups/`; xuất Excel sĩ số lớp, báo cáo sĩ số và danh bạ tin nhắn trả về đúng.
+
 ## Chạy thử demo
 
 - Chạy: `./mvnw spring-boot:run` (cần MySQL) và `cd frontend && npm run dev`, rồi mở http://localhost:5173.
@@ -237,7 +296,7 @@ Nhận xét sau buổi chỉ viết được khi buổi học đã bắt đầu 
 
 ## Tồn đọng / lưu ý
 
-- Chưa có import Excel. Spec cho phép làm cuối giai đoạn 2 nếu còn thời gian.
+- Chưa có import Excel (người dùng chọn để sau, 2026-12-12).
 - MySQL local còn các bảng cũ `user`, `role`, `permission` và bảng nối của chúng, không còn dùng. Có thể xóa tay.
 - `TEST_GUIDE.md`, `*_SUMMARY.md`, `COMPLETION_CHECKLIST.md`, `DOCUMENTATION_INDEX.md` ở thư mục gốc đã lỗi thời.
 - Token chưa tự refresh ở frontend: hết hạn sau 1 giờ thì người dùng phải đăng nhập lại.

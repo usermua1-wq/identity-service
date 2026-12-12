@@ -12,4 +12,12 @@ public interface TeacherRepository extends JpaRepository<Teacher, String>, JpaSp
 
     @Query("select count(t) > 0 from Teacher t join t.subjects s where s.id = :subjectId")
     boolean existsBySubjectId(String subjectId);
+
+    /** AD-11: accounts of teachers still working at the center. */
+    @Query("""
+            select t.user from Teacher t
+            where t.status = com.devteria.identity_service.enums.TeacherStatus.ACTIVE
+              and t.user.status = com.devteria.identity_service.enums.UserStatus.ACTIVE
+            """)
+    java.util.List<com.devteria.identity_service.entity.User> findActiveTeacherUsers();
 }

@@ -50,6 +50,7 @@ public class InvoiceService {
     AuditService auditService;
     CurrentUserProvider currentUserProvider;
     AppFeeProperties properties;
+    SettingsService settingsService;
     Clock clock;
 
     // ----- Lists -----
@@ -84,7 +85,7 @@ public class InvoiceService {
         invoice.setPreviousDebt(previous.map(Invoice::remaining).orElse(0L));
         invoice.recalculate();
         invoice.setIssuedAt(clock.instant());
-        invoice.setDueDate(LocalDate.now(clock).plusDays(properties.dueDays()));
+        invoice.setDueDate(LocalDate.now(clock).plusDays(settingsService.get(com.devteria.identity_service.enums.SettingKey.INVOICE_DUE_DAYS)));
         invoice.setStatus(invoice.remaining() <= 0 ? InvoiceStatus.PAID : InvoiceStatus.ISSUED);
         invoiceRepository.save(invoice);
         previous.ifPresent(old -> {

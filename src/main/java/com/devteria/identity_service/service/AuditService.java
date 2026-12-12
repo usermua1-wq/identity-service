@@ -58,6 +58,8 @@ public class AuditService {
     public static final String HOMEWORK_RESULTS_TABLE = "homework_results";
     public static final String CLASS_TESTS_TABLE = "class_tests";
     public static final String TEST_SCORES_TABLE = "test_scores";
+    public static final String APP_SETTINGS_TABLE = "app_settings";
+    public static final String ANNOUNCEMENTS_TABLE = "announcements";
 
     AuditLogRepository auditLogRepository;
     UserRepository userRepository;

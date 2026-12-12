@@ -1,6 +1,5 @@
 package com.devteria.identity_service.service;
 
-import com.devteria.identity_service.configuration.AppSessionProperties;
 import com.devteria.identity_service.dto.request.AbsenceRequest;
 import com.devteria.identity_service.dto.response.AbsenceDTO;
 import com.devteria.identity_service.dto.response.PageDTO;
@@ -54,7 +53,7 @@ public class AbsenceService {
     CurrentUserProvider currentUserProvider;
     NotificationService notificationService;
     AuditService auditService;
-    AppSessionProperties properties;
+    SettingsService settingsService;
     Clock clock;
 
     // ----- Family (PH-06) -----
@@ -200,11 +199,11 @@ public class AbsenceService {
         YearMonth month = YearMonth.from(missed.getDate());
         long used = absenceNoticeRepository.countMakeups(studentId, missed.getClazz().getId(), month.atDay(1),
                 month.atEndOfMonth(), noticeId);
-        if (used >= properties.maxMakeupsPerMonth()) {
+        if (used >= settingsService.get(com.devteria.identity_service.enums.SettingKey.MAX_MAKEUPS_PER_MONTH)) {
             throw new AppException(ErrorCode.MAKEUP_LIMIT,
                     "Học sinh %s đã được xếp %d buổi bù cho lớp \"%s\" trong tháng %s (tối đa %d)."
                             .formatted(notice.getStudent().getFullName(), used, missed.getClazz().getName(),
-                                    month.getMonthValue() + "/" + month.getYear(), properties.maxMakeupsPerMonth()));
+                                    month.getMonthValue() + "/" + month.getYear(), settingsService.get(com.devteria.identity_service.enums.SettingKey.MAX_MAKEUPS_PER_MONTH)));
         }
 
         AbsenceSnapshot before = AbsenceSnapshot.of(notice);
@@ -244,7 +243,7 @@ public class AbsenceService {
     }
 
     private void requireBeforeDeadline(Session session) {
-        if (!clock.instant().isBefore(session.startsAt(clock.getZone()).minus(properties.absenceNoticeLead()))) {
+        if (!clock.instant().isBefore(session.startsAt(clock.getZone()).minus(settingsService.absenceNoticeLead()))) {
             throw new AppException(ErrorCode.ABSENCE_TOO_LATE);
         }
     }

@@ -110,6 +110,8 @@ export const NOTIFICATION_TYPE: Record<NotificationType, { label: string; color:
   SCORE_CHANGED: { label: 'Sửa điểm', color: 'gold' },
   LOW_SCORE: { label: 'Điểm thấp', color: 'red' },
   HOMEWORK_MISSED: { label: 'Chưa làm bài', color: 'orange' },
+  PAYMENT_DUE_SOON: { label: 'Sắp đến hạn học phí', color: 'gold' },
+  ANNOUNCEMENT: { label: 'Thông báo', color: 'purple' },
 };
 
 /** "T2 14/12 · 18:00–19:30" */

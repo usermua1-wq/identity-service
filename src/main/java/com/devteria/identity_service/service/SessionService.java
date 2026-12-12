@@ -1,6 +1,5 @@
 package com.devteria.identity_service.service;
 
-import com.devteria.identity_service.configuration.AppSessionProperties;
 import com.devteria.identity_service.dto.request.*;
 import com.devteria.identity_service.dto.response.RosterEntryDTO;
 import com.devteria.identity_service.dto.response.SessionDTO;
@@ -54,7 +53,7 @@ public class SessionService {
     NotificationService notificationService;
     AuditService auditService;
     CurrentUserProvider currentUserProvider;
-    AppSessionProperties properties;
+    SettingsService settingsService;
     Clock clock;
 
     // ----- Lists and details -----
@@ -331,7 +330,7 @@ public class SessionService {
     }
 
     private Instant editableUntil(Session session) {
-        return session.endsAt(clock.getZone()).plus(properties.attendanceEditWindow());
+        return session.endsAt(clock.getZone()).plus(settingsService.attendanceEditWindow());
     }
 
     private boolean hasStarted(Session session) {

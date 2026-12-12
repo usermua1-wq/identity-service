@@ -1,5 +1,19 @@
 import { api, unwrap } from './client';
 import type {
+  Announcement,
+  AnnouncementDetail,
+  AnnouncementInput,
+  Backup,
+  ChatMessage,
+  ClassOccupancyReport,
+  Contact,
+  Conversation,
+  ReceivedAnnouncement,
+  Setting,
+  SettingKey,
+  StudentFlowReport,
+} from './types';
+import type {
   AuditLog,
   ClassStats,
   ClassTest,
@@ -266,6 +280,11 @@ export const reportsApi = {
   attendance: (from: string, to: string, classId?: string) =>
     unwrap<AttendanceReport>(api.get('/admin/reports/attendance', { params: { from, to, classId } })),
   teaching: (month: string) => unwrap<TeachingReport>(api.get('/admin/reports/teaching', { params: { month } })),
+  classes: () => unwrap<ClassOccupancyReport>(api.get('/admin/reports/classes')),
+  students: (month: string) => unwrap<StudentFlowReport>(api.get('/admin/reports/students', { params: { month } })),
+  /** AD-12: downloads the report as .xlsx (classes, students, attendance, revenue, debts, teaching). */
+  exportExcel: (type: string, params: Record<string, string | undefined>) =>
+    download(`/admin/reports/${type}/export`, params),
 };
 
 export const notificationsApi = {
@@ -354,4 +373,58 @@ export const familyLearningApi = {
   scores: (studentId: string) => unwrap<StudentScore[]>(api.get(`/family/students/${studentId}/scores`)),
   journal: (studentId: string, month: string) =>
     unwrap<JournalEntry[]>(api.get(`/family/students/${studentId}/journal`, { params: { month } })),
+};
+
+/** Downloads a file answer (Excel, backup) with the token, under the server's file name. */
+export async function download(url: string, params?: Record<string, string | undefined>) {
+  const response = await api.get(url, { params, responseType: 'blob' });
+  const disposition = String(response.headers['content-disposition'] ?? '');
+  const name =
+    /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1] ?? /filename="?([^";]+)"?/i.exec(disposition)?.[1] ?? 'download';
+  const href = URL.createObjectURL(response.data as Blob);
+  const a = document.createElement('a');
+  a.href = href;
+  a.download = decodeURIComponent(name);
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(href);
+}
+
+/** AD-11 (base '/admin') and GV-09 (base '/teacher'): the same endpoints. */
+export const announcementsApi = (base: '/admin' | '/teacher') => ({
+  list: (page = 0, size = 20) =>
+    unwrap<Page<Announcement>>(api.get(`${base}/announcements`, { params: { page, size } })),
+  get: (id: string) => unwrap<AnnouncementDetail>(api.get(`${base}/announcements/${id}`)),
+  create: (body: AnnouncementInput) => unwrap<Announcement>(api.post(`${base}/announcements`, body)),
+  cancel: (id: string) => unwrap<Announcement>(api.post(`${base}/announcements/${id}/cancel`)),
+});
+
+/** PH-09: announcements the user received. */
+export const myAnnouncementsApi = {
+  list: (page = 0, size = 20) =>
+    unwrap<Page<ReceivedAnnouncement>>(api.get('/me/announcements', { params: { page, size } })),
+  read: (id: string) => unwrap<ReceivedAnnouncement>(api.post(`/me/announcements/${id}/read`)),
+  ack: (id: string) => unwrap<ReceivedAnnouncement>(api.post(`/me/announcements/${id}/ack`)),
+};
+
+/** GV-10 / PH-10. */
+export const messagesApi = {
+  contacts: () => unwrap<Contact[]>(api.get('/me/contacts')),
+  conversations: () => unwrap<Conversation[]>(api.get('/me/conversations')),
+  unreadCount: () => unwrap<{ unread: number }>(api.get('/me/conversations/unread-count')),
+  open: (userId: string) => unwrap<Conversation>(api.post('/me/conversations', { userId })),
+  messages: (id: string, page = 0, size = 50) =>
+    unwrap<Page<ChatMessage>>(api.get(`/me/conversations/${id}/messages`, { params: { page, size } })),
+  send: (id: string, content: string) => unwrap<ChatMessage>(api.post(`/me/conversations/${id}/messages`, { content })),
+};
+
+/** AD-13. */
+export const systemApi = {
+  settings: () => unwrap<Setting[]>(api.get('/admin/settings')),
+  saveSettings: (values: Partial<Record<SettingKey, number | null>>) =>
+    unwrap<Setting[]>(api.put('/admin/settings', { values })),
+  backups: () => unwrap<Backup[]>(api.get('/admin/backups')),
+  backup: () => unwrap<Backup>(api.post('/admin/backups')),
+  downloadBackup: (name: string) => download(`/admin/backups/${name}`),
 };

@@ -31,3 +31,6 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Phase 6 database backups
+backups/

@@ -18,6 +18,15 @@ spring:
     token-duration: 3600 #seconds
     refreshable-duration: 3600 #seconds
 
+  # Phase 6: email (tùy chọn). Điền máy chủ SMTP rồi bật app.mail.enabled.
+  # mail:
+  #   host: smtp.gmail.com
+  #   port: 587
+  #   username: ...
+  #   password: ...
+  #   properties.mail.smtp.auth: true
+  #   properties.mail.smtp.starttls.enable: true
+
 app:
   security:
     max-failed-logins: 5      # BR-02: số lần đăng nhập sai liên tiếp trước khi khóa tạm
@@ -31,9 +40,11 @@ app:
     absence-notice-lead: 0m       # BR-06: phải báo nghỉ trước giờ bắt đầu buổi ít nhất bao lâu
     generate-on-startup: true     # AD-06: cũng sinh buổi một lần khi khởi động
   fees:
-    generate-cron: "0 0 2 1 * *"  # AD-10: lập phiếu DRAFT lúc 2h sáng ngày 1 hằng tháng
+    generate-cron: "0 0 2 * * *"  # AD-10: job chạy 2h sáng mỗi ngày, lập phiếu DRAFT vào ngày invoice-day
+    invoice-day: 1                # ngày lập phiếu trong tháng (Admin đổi được ở màn Cấu hình)
     overdue-cron: "0 30 7 * * *"  # AD-10: mỗi sáng đánh dấu phiếu quá hạn và nhắc gia đình
     due-days: 10                  # hạn đóng: số ngày sau khi phát hành phiếu
+    reminder-days: 3              # PH-11: nhắc gia đình trước hạn đóng bao nhiêu ngày (0: tắt)
     round-to: 1000                # làm tròn đến 1.000 đ
     bank-name: ""                 # PH-08: thông tin chuyển khoản hiện cho gia đình
     bank-account: ""
@@ -51,6 +62,17 @@ app:
     low-score-percent: 50         # PH-11: điểm đã công bố dưới 50% thang điểm thì cảnh báo gia đình
     frequent-absences: 3          # GV-11: vắng từ 3 buổi trong tháng thì vào danh sách "vắng nhiều"
     default-max-score: 10         # GV-08: thang điểm mặc định của bài kiểm tra mới
+  announcements:
+    send-cron: "0 * * * * *"      # AD-11: mỗi phút gửi các thông báo hẹn giờ đã đến giờ
+  mail:
+    enabled: false                # gửi thêm email cho mọi thông báo (cần cấu hình spring.mail ở trên)
+    from: "no-reply@localhost"    # địa chỉ người gửi
+    subject-prefix: "[Trung tâm] "
+  backup:
+    mysqldump: "C:/Program Files/MySQL/MySQL Workbench 8.0 CE/mysqldump.exe"  # AD-13: chương trình mysqldump
+    directory: backups            # thư mục lưu bản sao lưu trên server
+    keep: 7                       # giữ 7 bản gần nhất
+    cron: "0 30 0 * * *"          # sao lưu tự động lúc 0h30 mỗi đêm
   init:
     admin-username: admin     # tài khoản ADMIN đầu tiên, tạo khi chưa có ADMIN nào
     admin-password: admin     # bắt buộc đổi ở lần đăng nhập đầu

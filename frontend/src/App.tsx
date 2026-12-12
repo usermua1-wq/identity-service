@@ -35,6 +35,10 @@ import { FamilySchedulePage } from './pages/family/FamilySchedulePage';
 import { TeacherSchedulePage } from './pages/teacher/TeacherSchedulePage';
 import { TeacherSessionPage } from './pages/teacher/TeacherSessionPage';
 import { NotificationsPage } from './pages/NotificationsPage';
+import { MessagesPage } from './pages/MessagesPage';
+import { AnnouncementsPage } from './pages/AnnouncementsPage';
+import { SettingsPage } from './pages/admin/SettingsPage';
+import { BackupsPage } from './pages/admin/BackupsPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { HomePlaceholder } from './pages/HomePlaceholder';
 import { LoginPage } from './pages/LoginPage';
@@ -72,6 +76,11 @@ export function App() {
         <Route path="/admin/classes/:classId" element={only(['ADMIN'], <ClassDetailPage />)} />
         <Route path="/admin/timetable" element={only(['ADMIN'], <TimetablePage />)} />
         <Route path="/notifications" element={<NotificationsPage />} />
+        <Route path="/messages" element={<MessagesPage />} />
+        <Route path="/admin/announcements" element={only(['ADMIN'], <AnnouncementsPage mode="admin" />)} />
+        <Route path="/teacher/announcements" element={only(['TEACHER'], <AnnouncementsPage mode="teacher" />)} />
+        <Route path="/admin/settings" element={only(['ADMIN'], <SettingsPage />)} />
+        <Route path="/admin/backups" element={only(['ADMIN'], <BackupsPage />)} />
         <Route path="/admin/sessions" element={only(['ADMIN'], <SessionsPage />)} />
         <Route path="/admin/sessions/:sessionId" element={only(['ADMIN'], <SessionDetailPage />)} />
         <Route path="/admin/absences" element={only(['ADMIN'], <AbsencesPage />)} />

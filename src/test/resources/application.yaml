@@ -37,6 +37,13 @@ app:
     bank-name: "Ngân hàng Test"
     bank-account: "0123456789"
     bank-holder: "TRUNG TAM TEST"
+  announcements:
+    send-cron: "-"
+  backup:
+    cron: "-"
+    directory: target/test-backups
+  mail:
+    enabled: false
 
 logging:
   level:

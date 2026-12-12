@@ -68,6 +68,9 @@ public class Invoice {
     /** When the overdue reminder was last sent. */
     Instant remindedAt;
 
+    /** When the family was told the due date is near (PH-11); at most once per invoice. */
+    Instant dueSoonAt;
+
     @Column(length = 500)
     String voidReason;
 

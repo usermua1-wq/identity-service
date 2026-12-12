@@ -4,6 +4,7 @@ import com.devteria.identity_service.entity.Invoice;
 import com.devteria.identity_service.enums.AuditAction;
 import com.devteria.identity_service.enums.InvoiceStatus;
 import com.devteria.identity_service.enums.NotificationType;
+import com.devteria.identity_service.enums.SettingKey;
 import com.devteria.identity_service.repository.InvoiceRepository;
 import com.devteria.identity_service.service.AuditSnapshots.InvoiceSnapshot;
 import lombok.AccessLevel;
@@ -28,7 +29,33 @@ public class InvoiceOverdueTask {
     InvoiceRepository invoiceRepository;
     NotificationService notificationService;
     AuditService auditService;
+    SettingsService settingsService;
     Clock clock;
+
+    /**
+     * PH-11: families of open invoices due within the FEE_REMINDER_DAYS setting are told once that the due date is
+     * near (0 turns it off).
+     */
+    @Transactional
+    public int remindDueSoon() {
+        int days = settingsService.get(SettingKey.FEE_REMINDER_DAYS);
+        if (days <= 0) {
+            return 0;
+        }
+        LocalDate today = LocalDate.now(clock);
+        List<Invoice> due = invoiceRepository.findDueSoon(today, today.plusDays(days));
+        for (Invoice invoice : due) {
+            invoice.setDueSoonAt(clock.instant());
+            invoiceRepository.save(invoice);
+            notificationService.notifyFamilies(invoice.getStudent().getId(), NotificationType.PAYMENT_DUE_SOON,
+                    "Sắp đến hạn học phí: " + invoice.getStudent().getFullName(),
+                    "Phiếu %s tháng %s còn %s, hạn đóng %s.".formatted(invoice.getCode(),
+                            InvoiceGenerator.label(YearMonth.parse(invoice.getPeriod())),
+                            InvoiceService.money(invoice.remaining()), Schedules.formatDate(invoice.getDueDate())),
+                    null, invoice.getId());
+        }
+        return due.size();
+    }
 
     /** Invoices past their due date with money left become OVERDUE, and their families are reminded once. */
     @Transactional

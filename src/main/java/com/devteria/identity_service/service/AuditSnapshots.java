@@ -176,6 +176,16 @@ public final class AuditSnapshots {
         }
     }
 
+    public record AnnouncementSnapshot(String id, String title, String scope, String scopeRef, String audience,
+                                       boolean requireAck, java.time.Instant scheduledAt, String status,
+                                       int recipientCount) {
+        public static AnnouncementSnapshot of(com.devteria.identity_service.entity.Announcement a) {
+            return new AnnouncementSnapshot(a.getId(), a.getTitle(), String.valueOf(a.getScope()), a.getScopeRef(),
+                    a.getAudience() == null ? null : a.getAudience().name(), a.isRequireAck(), a.getScheduledAt(),
+                    String.valueOf(a.getStatus()), a.getRecipientCount());
+        }
+    }
+
     public record ClassTestSnapshot(String id, String classId, String name, LocalDate date,
                                     java.math.BigDecimal maxScore, boolean published, String teacherId) {
         public static ClassTestSnapshot of(ClassTest t) {

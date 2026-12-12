@@ -95,10 +95,19 @@ const MESSAGES: Record<number, string> = {
   1083: 'Không tìm thấy nhận xét.',
   1084: 'Thang điểm thấp hơn điểm đã nhập.',
   1085: 'Đường link phải bắt đầu bằng http:// hoặc https://.',
+  1086: 'Giá trị cấu hình nằm ngoài khoảng cho phép.',
+  1087: 'Không tìm thấy thông báo.',
+  1088: 'Chưa chọn đủ người nhận cho thông báo.',
+  1089: 'Chỉ hủy được thông báo đang hẹn giờ.',
+  1090: 'Bạn không nhắn tin được với tài khoản này.',
+  1091: 'Không tìm thấy cuộc trò chuyện.',
+  1092: 'Không có báo cáo này.',
+  1093: 'Không sao lưu được dữ liệu.',
+  1094: 'Không tìm thấy bản sao lưu.',
 };
 
 /** BR-03 / BR-04 clashes, a full class, a missing replacement teacher. */
-const DETAILED_CODES = new Set([1030, 1031, 1032, 1033, 1044, 1059, 1060]);
+const DETAILED_CODES = new Set([1030, 1031, 1032, 1033, 1044, 1059, 1060, 1093]);
 
 export function errorCode(error: unknown): number | undefined {
   if (error instanceof AxiosError) {

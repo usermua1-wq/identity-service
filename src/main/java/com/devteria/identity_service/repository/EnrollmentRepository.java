@@ -75,4 +75,8 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, String> 
             where e.billableFrom is null and e.status = com.devteria.identity_service.enums.EnrollmentStatus.ACTIVE
             """)
     int fillMissingBillableFrom();
+
+    /** AD-12: every enrollment with its student and class, for the new / left students report. */
+    @Query("select e from Enrollment e join fetch e.student join fetch e.clazz")
+    List<Enrollment> findAllWithStudentAndClass();
 }

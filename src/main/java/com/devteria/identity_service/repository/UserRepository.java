@@ -13,4 +13,8 @@ public interface UserRepository extends JpaRepository<User, String>, JpaSpecific
     boolean existsByUsername(String username);
     boolean existsByRole(Role role);
     Optional<User> findByUsername(String username);
+
+    /** Phase 6: active accounts of one role, by name (message contacts). */
+    java.util.List<User> findByRoleAndStatusOrderByFullNameAscUsernameAsc(Role role,
+            com.devteria.identity_service.enums.UserStatus status);
 }

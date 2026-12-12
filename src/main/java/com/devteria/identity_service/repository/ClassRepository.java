@@ -27,6 +27,9 @@ public interface ClassRepository extends JpaRepository<Clazz, String>, JpaSpecif
     @Query("select c from Clazz c where c.closed = false order by c.startDate")
     List<Clazz> findAllOpen();
 
+    @Query("select c from Clazz c where c.closed = false and c.subject.id = :subjectId")
+    List<Clazz> findOpenBySubjectId(String subjectId);
+
     boolean existsByIdAndTeacherUserId(String id, String userId);
 
     boolean existsBySubjectId(String subjectId);

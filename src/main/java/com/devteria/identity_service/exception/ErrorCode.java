@@ -97,6 +97,15 @@ public enum ErrorCode {
     COMMENT_NOT_FOUND(1083, "Comment not found", HttpStatus.NOT_FOUND),
     MAX_SCORE_TOO_LOW(1084, "The max score is lower than a score already entered", HttpStatus.BAD_REQUEST),
     LINK_INVALID(1085, "The link must start with http:// or https://", HttpStatus.BAD_REQUEST),
+    SETTING_INVALID(1086, "A setting is out of its allowed range", HttpStatus.BAD_REQUEST),
+    ANNOUNCEMENT_NOT_FOUND(1087, "Announcement not found", HttpStatus.NOT_FOUND),
+    ANNOUNCEMENT_SCOPE_INVALID(1088, "This audience isn't allowed or is incomplete", HttpStatus.BAD_REQUEST),
+    ANNOUNCEMENT_STATUS_INVALID(1089, "Only a scheduled announcement can be cancelled", HttpStatus.BAD_REQUEST),
+    MESSAGE_NOT_ALLOWED(1090, "You can't message this account", HttpStatus.FORBIDDEN),
+    CONVERSATION_NOT_FOUND(1091, "Conversation not found", HttpStatus.NOT_FOUND),
+    REPORT_TYPE_INVALID(1092, "Unknown report", HttpStatus.BAD_REQUEST),
+    BACKUP_FAILED(1093, "The backup could not be made", HttpStatus.INTERNAL_SERVER_ERROR),
+    BACKUP_NOT_FOUND(1094, "Backup file not found", HttpStatus.NOT_FOUND),
     ;
     private final int code;
     private final String message;

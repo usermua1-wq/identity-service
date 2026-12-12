@@ -1,6 +1,5 @@
 package com.devteria.identity_service.service;
 
-import com.devteria.identity_service.configuration.AppLearningProperties;
 import com.devteria.identity_service.dto.response.ClassStatsDTO;
 import com.devteria.identity_service.dto.response.TestDTO;
 import com.devteria.identity_service.entity.*;
@@ -36,7 +35,7 @@ public class LearningStatsService {
     AttendanceRepository attendanceRepository;
     SessionRepository sessionRepository;
     LearningAccess learningAccess;
-    AppLearningProperties properties;
+    SettingsService settingsService;
 
     /** Scores cover every test of the class (drafts too, the teacher's own data); absences cover the month. */
     @Transactional(readOnly = true)
@@ -60,7 +59,7 @@ public class LearningStatsService {
                 .collect(Collectors.groupingBy(a -> a.getStudent().getId(), Collectors.counting()));
         List<Student> students = LearningAccess.withExisting(
                 learningAccess.studentsDuring(classId, month.atDay(1), month.atEndOfMonth()), scored.values());
-        int threshold = properties.frequentAbsences();
+        int threshold = settingsService.get(com.devteria.identity_service.enums.SettingKey.FREQUENT_ABSENCES);
         List<ClassStatsDTO.Row> rows = students.stream().map(s -> {
             Map<String, BigDecimal> mine = byStudent.getOrDefault(s.getId(), Map.of());
             int absent = absences.getOrDefault(s.getId(), 0L).intValue();

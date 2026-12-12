@@ -42,6 +42,7 @@ public class ClassTestService {
     AuditService auditService;
     NotificationService notificationService;
     AppLearningProperties properties;
+    SettingsService settingsService;
     Clock clock;
 
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
@@ -209,7 +210,7 @@ public class ClassTestService {
 
     boolean isLow(BigDecimal score, BigDecimal max) {
         return score.multiply(BigDecimal.valueOf(100))
-                .compareTo(max.multiply(BigDecimal.valueOf(properties.lowScorePercent()))) < 0;
+                .compareTo(max.multiply(BigDecimal.valueOf(settingsService.get(com.devteria.identity_service.enums.SettingKey.LOW_SCORE_PERCENT)))) < 0;
     }
 
     private void tellChanged(ClassTest test, Student student, BigDecimal old, BigDecimal value) {

@@ -41,6 +41,14 @@ public interface InvoiceRepository extends JpaRepository<Invoice, String>, JpaSp
             """)
     List<Invoice> findNewlyOverdue(LocalDate today);
 
+    /** PH-11: open invoices due within [today, until] whose families weren't told yet. */
+    @Query("""
+            select i from Invoice i
+            where i.status in ('ISSUED', 'PARTIAL') and i.dueDate between :today and :until
+              and i.carriedToId is null and i.amountDue > i.paidAmount and i.dueSoonAt is null
+            """)
+    List<Invoice> findDueSoon(LocalDate today, LocalDate until);
+
     /** What families see: issued invoices of the student, newest first. */
     @Query("""
             select i from Invoice i where i.student.id = :studentId and i.status not in ('DRAFT', 'VOID')
@@ -49,4 +57,11 @@ public interface InvoiceRepository extends JpaRepository<Invoice, String>, JpaSp
     List<Invoice> findVisibleToFamily(String studentId);
 
     List<Invoice> findByIdIn(Collection<String> ids);
+
+    /** AD-11: students who still owe on their newest invoice (the same rule as the debts report). */
+    @Query("""
+            select distinct i.student.id from Invoice i
+            where i.status in ('ISSUED', 'PARTIAL', 'OVERDUE') and i.carriedToId is null and i.amountDue > i.paidAmount
+            """)
+    List<String> findStudentIdsOwing();
 }

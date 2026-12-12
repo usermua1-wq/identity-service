@@ -17,14 +17,18 @@ const MENUS: Record<Role, { key: string; label: string }[]> = {
     { key: '/admin/invoices', label: 'Phiếu thu' },
     { key: '/admin/debts', label: 'Công nợ' },
     { key: '/admin/timetable', label: 'Lịch tổng' },
+    { key: '/admin/announcements', label: 'Gửi thông báo' },
     { key: '/admin/reports', label: 'Báo cáo' },
     { key: '/admin/catalog', label: 'Danh mục' },
     { key: '/admin/users', label: 'Tài khoản' },
     { key: '/admin/audit-logs', label: 'Nhật ký hệ thống' },
+    { key: '/admin/settings', label: 'Cấu hình' },
+    { key: '/admin/backups', label: 'Sao lưu' },
   ],
   TEACHER: [
     { key: '/teacher', label: 'Lịch dạy' },
     { key: '/teacher/classes', label: 'Lớp của tôi' },
+    { key: '/teacher/announcements', label: 'Thông báo lớp' },
   ],
   FAMILY: [
     { key: '/family/schedule', label: 'Lịch học & báo nghỉ' },
@@ -37,7 +41,8 @@ const MENUS: Record<Role, { key: string; label: string }[]> = {
 };
 
 const COMMON = [
-  { key: '/notifications', label: 'Thông báo' },
+  { key: '/notifications', label: 'Trung tâm thông báo' },
+  { key: '/messages', label: 'Tin nhắn' },
   { key: '/profile', label: 'Hồ sơ cá nhân' },
   { key: '/change-password', label: 'Đổi mật khẩu' },
 ];

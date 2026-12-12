@@ -23,4 +23,8 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     @Modifying
     @Query("update Notification n set n.readAt = :now where n.userId = :userId and n.readAt is null")
     int markAllRead(String userId, Instant now);
+
+    @Modifying
+    @Query("update Notification n set n.readAt = :now where n.userId = :userId and n.announcementId = :announcementId and n.readAt is null")
+    int markAnnouncementRead(String userId, String announcementId, Instant now);
 }
