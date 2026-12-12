@@ -2,6 +2,20 @@
 
 Đọc file này ở đầu mỗi phiên làm việc và cập nhật ở cuối phiên. Đặc tả ở `spec/`, hướng dẫn kỹ thuật ở `CLAUDE.md`.
 
+## ⭐ Tài khoản chạy thử (MySQL local, cập nhật 2026-12-12)
+
+> **Mở http://localhost:5173.** Chỉ mật khẩu Admin là đã biết. Các tài khoản còn lại: đăng nhập Admin → **Tài khoản** → **Đặt lại mật khẩu** để lấy mật khẩu tạm; lần đăng nhập đầu sẽ bắt đổi mật khẩu.
+
+| Vai trò | Tên đăng nhập | Mật khẩu | Là ai / dùng để thử gì |
+| --- | --- | --- | --- |
+| **ADMIN** | **`admin`** | **`Admin@12345`** | Quản trị toàn bộ |
+| **TEACHER** | **`0902000001`** | đặt lại để lấy mật khẩu tạm | Trần Thị Hoa, dạy **Toán 9 – Ca tối A** (T2–T4–T6, 18:00) |
+| **TEACHER** | **`0902000002`** | đặt lại để lấy mật khẩu tạm | Lê Văn Nam, dạy **Lý 9 – Ca tối** (T3–T5, 18:00) |
+| TEACHER | `0901234567` | chưa rõ, đặt lại nếu cần | Nguyễn Văn Giáo (demo), chưa có lớp |
+| **FAMILY** | **`0912345001`** | đặt lại để lấy mật khẩu tạm | Nguyễn Văn Bình, phụ huynh của **HS00001 Nguyễn Minh An** và **HS00002 Nguyễn Minh Châu** (có nút chọn con) |
+
+Nhận xét sau buổi chỉ viết được khi buổi học đã bắt đầu (lớp mẫu học buổi tối). Lớp Toán 9 chưa có mức học phí: muốn thử phiếu thu thì thêm mức phí ở chi tiết lớp trước.
+
 ## Trạng thái
 
 | Giai đoạn | Trạng thái | Ghi chú |
@@ -219,7 +233,7 @@
 
 - Chạy: `./mvnw spring-boot:run` (cần MySQL) và `cd frontend && npm run dev`, rồi mở http://localhost:5173.
 - Vite 8 chỉ cho chạy một dev server cho mỗi dự án. Muốn chạy song song với server đang chạy thì build rồi dùng `BACKEND_URL=http://localhost:8081 npx vite preview --port 5174`, với backend chạy kèm `-Dspring-boot.run.arguments=--server.port=8081`.
-- Tài khoản Admin trong MySQL local: `admin` / `Admin@12345`.
+- Tài khoản: xem bảng **Tài khoản chạy thử** ở đầu file.
 
 ## Tồn đọng / lưu ý
 
