@@ -18,7 +18,7 @@
 1. Xem giao diện giai đoạn 2, 3 và 4 trên trình duyệt (giai đoạn 4: thêm mức phí cho lớp, lập và phát hành phiếu, thu tiền, in biên lai, công nợ, trang Học phí của gia đình), nhất là màn điểm danh trên điện thoại (bấm thử 20 học sinh, đo thời gian).
 2. Đã merge (fast-forward) giai đoạn 1–3 vào `develop` và push `develop`, `phase-3` lên remote `identity` (2026-12-12). Nhánh `phase-1`, `phase-2` chỉ có ở máy. Các giai đoạn sau tách nhánh từ `develop`.
 3. Xem lại các quyết định "tôi tự quyết" của giai đoạn 3 và 4 ở dưới.
-4. Giai đoạn 4 mới commit trên nhánh `phase-4` ở máy, chưa push hay merge vào `develop`.
+4. Đã merge (fast-forward) giai đoạn 4 vào `develop` và push `develop`, `phase-4` lên remote `identity` (2026-12-12).
 5. Giai đoạn 5: đọc `spec/phase-5-*.md`, lập kế hoạch và đợi người dùng đồng ý.
 
 ## Quyết định đã chốt (spec chưa nói rõ)
