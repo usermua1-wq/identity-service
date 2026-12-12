@@ -38,6 +38,8 @@ public class Notification {
 
     String sessionId;
 
+    String invoiceId;
+
     @Column(nullable = false)
     Instant createdAt;
 

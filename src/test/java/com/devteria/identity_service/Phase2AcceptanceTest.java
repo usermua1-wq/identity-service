@@ -56,6 +56,10 @@ class Phase2AcceptanceTest {
     @Autowired UserRepository userRepository;
     @Autowired AuditLogRepository auditLogRepository;
     @Autowired InvalidatedTokenRepository invalidatedTokenRepository;
+    @Autowired PaymentRepository paymentRepository;
+    @Autowired InvoiceRepository invoiceRepository;
+    @Autowired FeePlanRepository feePlanRepository;
+    @Autowired EnrollmentHoldRepository enrollmentHoldRepository;
     @Autowired NotificationRepository notificationRepository;
     @Autowired AttendanceRepository attendanceRepository;
     @Autowired AbsenceNoticeRepository absenceNoticeRepository;
@@ -97,6 +101,10 @@ class Phase2AcceptanceTest {
     /** Phase 1's test shares the database and deletes users, which the rows made here point to. */
     @AfterEach
     void clean() {
+        paymentRepository.deleteAll();
+        invoiceRepository.deleteAll();
+        feePlanRepository.deleteAll();
+        enrollmentHoldRepository.deleteAll();
         notificationRepository.deleteAll();
         attendanceRepository.deleteAll();
         absenceNoticeRepository.deleteAll();

@@ -3,7 +3,8 @@ import type { Dayjs } from 'dayjs';
 import { useEffect, useState } from 'react';
 import { classesApi, enrollmentsApi, studentsApi } from '../../api/endpoints';
 import { errorMessage } from '../../api/errors';
-import { formatSchedule } from '../labels';
+import type { DiscountReason } from '../../api/types';
+import { DISCOUNT_REASON, formatSchedule, options } from '../labels';
 
 interface Values {
   studentId: string;
@@ -11,6 +12,7 @@ interface Values {
   trial: boolean;
   joinedAt?: Dayjs;
   discountPercent?: number;
+  discountReason?: DiscountReason;
 }
 
 /**
@@ -78,6 +80,7 @@ export function EnrollModal({
         trial: values.trial,
         joinedAt: values.joinedAt?.format('YYYY-MM-DD'),
         discountPercent: values.discountPercent ?? 0,
+        discountReason: values.discountReason,
       });
       onDone();
     } catch (e) {
@@ -118,6 +121,9 @@ export function EnrollModal({
         </Form.Item>
         <Form.Item name="discountPercent" label="Giảm học phí (%)">
           <InputNumber min={0} max={100} style={{ width: '100%' }} placeholder="0" />
+        </Form.Item>
+        <Form.Item name="discountReason" label="Lý do giảm">
+          <Select allowClear options={options(DISCOUNT_REASON)} />
         </Form.Item>
       </Form>
     </Modal>

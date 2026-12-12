@@ -16,5 +16,6 @@ public record EnrollmentRequest(
         LocalDate joinedAt,
         @Min(value = 0, message = "VALUE_OUT_OF_RANGE")
         @Max(value = 100, message = "VALUE_OUT_OF_RANGE")
-        Integer discountPercent) {
+        Integer discountPercent,
+        com.devteria.identity_service.enums.DiscountReason discountReason) {
 }

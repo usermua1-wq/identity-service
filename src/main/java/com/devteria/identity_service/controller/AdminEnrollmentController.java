@@ -53,7 +53,7 @@ public class AdminEnrollmentController {
 
     @PutMapping("/{id}/discount")
     ApiResponse<EnrollmentDTO> updateDiscount(@PathVariable String id, @RequestBody @Valid DiscountRequest request) {
-        return ok(enrollmentService.updateDiscount(id, request.discountPercent()));
+        return ok(enrollmentService.updateDiscount(id, request.discountPercent(), request.reason()));
     }
 
     private static ApiResponse<EnrollmentDTO> ok(EnrollmentDTO enrollment) {

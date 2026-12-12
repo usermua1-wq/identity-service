@@ -60,6 +60,10 @@ class Phase3AcceptanceTest {
     @Autowired UserRepository userRepository;
     @Autowired AuditLogRepository auditLogRepository;
     @Autowired InvalidatedTokenRepository invalidatedTokenRepository;
+    @Autowired PaymentRepository paymentRepository;
+    @Autowired InvoiceRepository invoiceRepository;
+    @Autowired FeePlanRepository feePlanRepository;
+    @Autowired EnrollmentHoldRepository enrollmentHoldRepository;
     @Autowired NotificationRepository notificationRepository;
     @Autowired AttendanceRepository attendanceRepository;
     @Autowired AbsenceNoticeRepository absenceNoticeRepository;
@@ -98,6 +102,10 @@ class Phase3AcceptanceTest {
 
     @AfterEach
     void clean() {
+        paymentRepository.deleteAll();
+        invoiceRepository.deleteAll();
+        feePlanRepository.deleteAll();
+        enrollmentHoldRepository.deleteAll();
         notificationRepository.deleteAll();
         attendanceRepository.deleteAll();
         absenceNoticeRepository.deleteAll();

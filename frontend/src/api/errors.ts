@@ -74,6 +74,17 @@ const MESSAGES: Record<number, string> = {
   1062: 'Không tìm thấy thông báo.',
   1063: 'Giờ kết thúc phải sau giờ bắt đầu.',
   1064: 'Thời gian mới phải ở sau thời điểm hiện tại.',
+  1065: 'Không tìm thấy mức phí.',
+  1066: 'Lớp đã có mức phí áp dụng từ ngày này.',
+  1067: 'Mức phí đã có hiệu lực thì không xóa được; hãy thêm mức phí mới.',
+  1068: 'Không tìm thấy phiếu thu.',
+  1069: 'Không thể thao tác ở trạng thái hiện tại của phiếu thu.',
+  1070: 'Phiếu đã có thanh toán nên không hủy được; hãy thêm dòng điều chỉnh.',
+  1071: 'Số còn nợ của phiếu này đã chuyển sang phiếu mới hơn; hãy thao tác trên phiếu mới nhất.',
+  1072: 'Số tiền đóng lớn hơn số còn phải thu.',
+  1073: 'Không tìm thấy khoản thanh toán.',
+  1074: 'Tháng không hợp lệ.',
+  1075: 'Số tiền không hợp lệ.',
 };
 
 /** BR-03 / BR-04 clashes, a full class, a missing replacement teacher. */

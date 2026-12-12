@@ -76,6 +76,17 @@ public enum ErrorCode {
     NOTIFICATION_NOT_FOUND(1062, "Notification not found", HttpStatus.NOT_FOUND),
     TIME_INVALID(1063, "The end time must be after the start time", HttpStatus.BAD_REQUEST),
     TIME_IN_PAST(1064, "The new time must be later than now", HttpStatus.BAD_REQUEST),
+    FEE_PLAN_NOT_FOUND(1065, "Fee plan not found", HttpStatus.NOT_FOUND),
+    FEE_PLAN_EXISTED(1066, "The class already has a fee plan from that date", HttpStatus.BAD_REQUEST),
+    FEE_PLAN_IN_USE(1067, "A fee plan already in effect can't be deleted; add a new one instead", HttpStatus.BAD_REQUEST),
+    INVOICE_NOT_FOUND(1068, "Invoice not found", HttpStatus.NOT_FOUND),
+    INVOICE_STATUS_INVALID(1069, "This isn't allowed in the invoice's current status", HttpStatus.BAD_REQUEST),
+    INVOICE_HAS_PAYMENTS(1070, "An invoice with payments can't be voided; add an adjustment line instead", HttpStatus.BAD_REQUEST),
+    INVOICE_LOCKED(1071, "What was left on this invoice moved to a newer one; use the newest invoice", HttpStatus.BAD_REQUEST),
+    PAYMENT_TOO_LARGE(1072, "The payment is more than what is left to pay", HttpStatus.BAD_REQUEST),
+    PAYMENT_NOT_FOUND(1073, "Payment not found", HttpStatus.NOT_FOUND),
+    PERIOD_INVALID(1074, "The month must be written as yyyy-MM", HttpStatus.BAD_REQUEST),
+    AMOUNT_INVALID(1075, "The amount must not be zero", HttpStatus.BAD_REQUEST),
     ;
     private final int code;
     private final String message;

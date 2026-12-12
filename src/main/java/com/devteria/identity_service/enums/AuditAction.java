@@ -19,5 +19,10 @@ public enum AuditAction {
     LINK,
     UNLINK,
     /** A session is cancelled, or an absence notice is withdrawn (phase 3). */
-    CANCEL
+    CANCEL,
+    /** An invoice is issued to the family, or voided (phase 4). */
+    ISSUE,
+    VOID,
+    /** Payment reminders sent to families (phase 4). */
+    REMIND
 }

@@ -31,6 +31,12 @@ app:
   sessions:
     generate-cron: "-"   # no nightly job in tests
     generate-on-startup: false
+  fees:
+    generate-cron: "-"
+    overdue-cron: "-"
+    bank-name: "Ngân hàng Test"
+    bank-account: "0123456789"
+    bank-holder: "TRUNG TAM TEST"
 
 logging:
   level:

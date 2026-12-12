@@ -11,6 +11,9 @@ import java.time.LocalTime;
 import java.util.List;
 
 public interface SessionRepository extends JpaRepository<Session, String>, JpaSpecificationExecutor<Session> {
+    /** Sessions of a class between two dates, any status. */
+    List<Session> findByClazzIdAndDateBetween(String classId, LocalDate from, LocalDate to);
+
     boolean existsByClazzIdAndOriginDateAndOriginStartTime(String classId, LocalDate originDate, LocalTime originStartTime);
 
     /** BR-04 for sessions: sessions that day, not cancelled, other than excludeId, with that teacher or room. */

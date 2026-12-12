@@ -10,11 +10,13 @@ import java.time.LocalDate;
 /** AD-08, for the Admin (has the discount, which teachers must not see). */
 public record EnrollmentDTO(String id, String studentId, String studentCode, String studentName, String classId,
                             String className, LocalDate joinedAt, LocalDate leftAt, EnrollmentStatus status,
-                            int discountPercent, String transferredFromId) {
+                            int discountPercent, com.devteria.identity_service.enums.DiscountReason discountReason,
+                            LocalDate billableFrom, String transferredFromId) {
     public static EnrollmentDTO of(Enrollment e) {
         Student s = e.getStudent();
         Clazz c = e.getClazz();
         return new EnrollmentDTO(e.getId(), s.getId(), s.getCode(), s.getFullName(), c.getId(), c.getName(),
-                e.getJoinedAt(), e.getLeftAt(), e.getStatus(), e.getDiscountPercent(), e.getTransferredFromId());
+                e.getJoinedAt(), e.getLeftAt(), e.getStatus(), e.getDiscountPercent(), e.getDiscountReason(), e.getBillableFrom(),
+                e.getTransferredFromId());
     }
 }

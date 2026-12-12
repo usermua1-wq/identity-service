@@ -9,17 +9,17 @@
 | 1. Nền tảng | ✅ Xong (2026-12-12), nhánh `phase-1` | Đạt 5/5 tiêu chí nghiệm thu |
 | 2. Lớp học, học sinh | ✅ Xong phần code (2026-12-12), nhánh `phase-2` (tách từ `phase-1`) | Đạt 6/6 tiêu chí nghiệm thu; 123 test backend + 7 test frontend. **Chưa xem giao diện trên trình duyệt** |
 | 3. Buổi học | ✅ Xong phần code (2026-12-12), nhánh `phase-3` (tách từ `phase-2`) | Đạt 6/7 tiêu chí tự động; tiêu chí "điểm danh 20 học sinh dưới 1 phút" cần thử tay trên điện thoại. 183 test backend + 9 test frontend. **Chưa xem giao diện trên trình duyệt** |
-
-| 4. Học phí | ⏭️ Việc tiếp theo | Chưa bắt đầu |
-| 5. Học tập | Chưa bắt đầu | |
+| 4. Học phí | ✅ Xong phần code (2026-12-12), nhánh `phase-4` (tách từ `develop`) | Đạt 7/7 tiêu chí nghiệm thu; 199 test backend + 11 test frontend. **Chưa xem giao diện trên trình duyệt** |
+| 5. Học tập | ⏭️ Việc tiếp theo | Chưa bắt đầu |
 | 6. Hoàn thiện | Chưa bắt đầu | |
 
 ## Việc tiếp theo
 
-1. Xem giao diện giai đoạn 2 và 3 trên trình duyệt, nhất là màn điểm danh trên điện thoại (bấm thử 20 học sinh, đo thời gian).
+1. Xem giao diện giai đoạn 2, 3 và 4 trên trình duyệt (giai đoạn 4: thêm mức phí cho lớp, lập và phát hành phiếu, thu tiền, in biên lai, công nợ, trang Học phí của gia đình), nhất là màn điểm danh trên điện thoại (bấm thử 20 học sinh, đo thời gian).
 2. Đã merge (fast-forward) giai đoạn 1–3 vào `develop` và push `develop`, `phase-3` lên remote `identity` (2026-12-12). Nhánh `phase-1`, `phase-2` chỉ có ở máy. Các giai đoạn sau tách nhánh từ `develop`.
-3. Xem lại các quyết định "tôi tự quyết" của giai đoạn 3 ở dưới.
-4. Giai đoạn 4: đọc `spec/phase-4-hoc-phi.md`, lập kế hoạch và đợi người dùng đồng ý.
+3. Xem lại các quyết định "tôi tự quyết" của giai đoạn 3 và 4 ở dưới.
+4. Giai đoạn 4 mới commit trên nhánh `phase-4` ở máy, chưa push hay merge vào `develop`.
+5. Giai đoạn 5: đọc `spec/phase-5-*.md`, lập kế hoạch và đợi người dùng đồng ý.
 
 ## Quyết định đã chốt (spec chưa nói rõ)
 
@@ -82,6 +82,27 @@
 - **Báo cáo số buổi dạy** đếm buổi DONE theo người thực dạy (giáo viên dạy thay được tính). Tỉ lệ đi học = (có mặt + muộn) / số lượt đã điểm danh.
 - Chuông thông báo có cho mọi vai trò (`/me/notifications`), cập nhật mỗi phút.
 
+### Giai đoạn 4 (người dùng chốt ngày 2026-12-12)
+
+- **Thu trước:** phiếu tháng M lập ngày 1 của tháng M theo lịch học dự kiến của tháng. Những gì đổi sau đó (buổi hủy không bù, vào lớp, bảo lưu, nghỉ học) được tính bù bằng dòng "Điều chỉnh tháng trước" tự động ở phiếu tháng sau.
+- **Không có học phí theo khóa** ("học theo tháng, không theo khóa"): chỉ có `MONTHLY` (theo tháng) và `PER_SESSION` (theo buổi).
+- **Nợ cũ dồn sang phiếu mới:** khi phát hành phiếu tháng sau, số còn nợ của phiếu cũ thành "Nợ kỳ trước"; phiếu cũ bị khóa (thu tiền ở phiếu mới nhất). Công nợ = số còn lại của phiếu mới nhất của mỗi học sinh, nên không tính trùng.
+
+### Giai đoạn 4 (tôi tự quyết khi viết code, chưa hỏi người dùng; hãy xem lại)
+
+- **Theo tháng:** đơn giá × số buổi được tính / số buổi dự kiến trong tháng (đếm theo lịch cố định), làm tròn đến 1.000 đ (`app.fees.round-to`). Buổi được tính = buổi REGULAR không bị hủy, hoặc buổi bù cả lớp, trong khoảng học sinh đang học. Vắng mặt vẫn tính. Không vượt quá đơn giá tháng.
+- **Theo buổi:** cộng giá từng buổi, theo mức phí có hiệu lực ngày của buổi. Theo tháng: mức phí có hiệu lực ngày 1 (không có thì mức đầu tiên bắt đầu trong tháng).
+- **Mức phí** đổi bằng cách thêm mức mới từ một ngày; mức đã có hiệu lực không xóa được (1067), để phiếu cũ vẫn giải thích được. Lớp chưa có mức phí thì không lập phiếu, và màn lập phiếu báo tên lớp.
+- **Học thử không tính phí.** Học phí bắt đầu từ ngày vào lớp (ghi danh chính thức) hoặc ngày chuyển sang chính thức (cột `Enrollment.billableFrom`). Ghi danh cũ (trước giai đoạn 4) được điền `billableFrom = joinedAt` lúc khởi động (`BillableFromBackfill`).
+- **Bảo lưu** ghi lịch sử ở bảng `enrollment_holds` để tính đúng các tháng sau. Bảo lưu cả tháng thì không có dòng phí.
+- **Giảm giá** theo phần trăm trên từng ghi danh, có lý do (anh chị em, học bổng, đóng trước, khác), làm tròn đến 1.000 đ.
+- **Phiếu nháp** (DRAFT): lập lại bao nhiêu lần cũng được (tính lại, giữ dòng điều chỉnh tay); gia đình không thấy. **Phát hành** thì gửi thông báo, hạn đóng = ngày phát hành + 10 ngày (`app.fees.due-days`). Job ngày 1 lúc 2h chỉ lập nháp, Admin kiểm rồi phát hành.
+- **Không xóa phiếu:** chỉ "Hủy phiếu" (VOID, cần lý do), và không hủy được khi đã có thanh toán (1070). Mọi điều chỉnh là dòng có lý do và ghi nhật ký (BR-13).
+- **Thu tiền:** thu nhiều lần, không vượt số còn lại (1072); mỗi lần có biên lai riêng (BL00001…) để in. Số âm (tiền thừa) chuyển sang phiếu sau như nợ âm.
+- **Quá hạn:** job 7h30 hằng ngày chuyển phiếu quá hạn sang OVERDUE và gửi nhắc một lần. Admin nhắc thêm ở màn Công nợ (chọn từng phiếu hoặc tất cả).
+- **Doanh thu tháng:** học phí đã phát hành của tháng (sau giảm giá, gồm cả phần điều chỉnh của tháng đó) và tiền thực thu trong tháng.
+- Thông tin chuyển khoản lấy từ `app.fees.bank-*`; nội dung chuyển khoản là `HP {mã phiếu} {mã học sinh}`.
+
 ## Giai đoạn 2: đã làm gì
 
 - **Backend:** entity `Subject`, `Level`, `Room`, `Teacher`, `Student`, `AccountStudent`, `Clazz` (bảng `classes`), `ClassSchedule`, `Enrollment`. Service `CatalogService`, `TeacherService`, `StudentService`, `ClassService`, `EnrollmentService`, `TeacherPortalService`, `FamilyPortalService`. Logic BR-03 và BR-04 nằm ở `ScheduleRules` và `Schedules`. `DefaultDataScopeService` đã tra cứu thật theo vai trò. Snapshot cho nhật ký nằm ở `AuditSnapshots`. Mã lỗi mới từ 1021 đến 1050.
@@ -134,6 +155,27 @@
   7. ✅ Báo cáo số buổi dạy khớp số buổi DONE, buổi dạy thay tính cho người dạy thay, buổi hủy và buổi chưa đóng không tính.
 - **Chạy thử trên MySQL:** khởi động sinh 14 buổi cho 2 lớp mẫu (Toán 9: 12 buổi; Lý 9 bắt đầu 04/01: 2 buổi).
 
+## Giai đoạn 4: đã làm gì
+
+- **Backend:** entity `FeePlan`, `Invoice`, `InvoiceLine`, `Payment`, `EnrollmentHold`; cột mới `Enrollment.discountReason`, `Enrollment.billableFrom`, `Notification.invoiceId`. `FeeCalculator` và `Billing` (hàm thuần tính tiền), `InvoiceGenerator` (lập phiếu nháp), `FeePlanService`, `InvoiceService`, `InvoiceOverdueTask`, `InvoiceJobs`, `FamilyFeeService`. Cấu hình ở `app.fees.*`. Mã lỗi mới từ 1065 đến 1075.
+- **API:**
+  - `/admin/classes/{id}/fee-plans`
+  - `/admin/invoices` (kèm `/generate`, `/issue-all`, `/{id}/issue|void|lines|payments`), `/admin/payments/{id}`
+  - `/admin/debts`, `/admin/debts/remind`, `/admin/reports/revenue?month=`
+  - `/family/students/{id}/invoices|payments`, `/family/invoices/{id}`
+- **Frontend:**
+  - Admin: mức học phí ở chi tiết lớp; Phiếu thu (lập, lọc, phát hành tất cả); chi tiết phiếu (phát hành, thu tiền, thêm điều chỉnh, hủy); biên lai in được; Công nợ (tổng, lọc theo tháng và lớp, nhắc); tab Doanh thu ở Báo cáo; lý do giảm giá khi ghi danh và khi sửa giảm giá.
+  - Gia đình: trang Học phí (phiếu theo tháng, chi tiết từng dòng, thông tin chuyển khoản có nút sao chép, lịch sử đóng tiền). Bấm thông báo học phí thì mở trang này.
+- **Kết quả các tiêu chí nghiệm thu** (`Phase4AcceptanceTest`, `FeeCalculatorTest`):
+  1. ✅ Học sinh học 2 lớp có đúng 1 phiếu một tháng với 2 dòng; lập lại thì cập nhật phiếu nháp, không tạo phiếu thứ hai; phiếu đã phát hành thì bỏ qua.
+  2. ✅ Buổi hủy không bù trước khi lập phiếu thì không tính (12/13 → 1.108.000 đ); hủy sau khi phát hành thì tháng sau có dòng điều chỉnh −92.000 đ; buổi bù cả lớp vẫn tính; học sinh vắng vẫn tính.
+  3. ✅ Vào lớp giữa tháng (theo tháng) tính theo tỉ lệ (8/13 → 738.000 đ); học thử không tính; chuyển chính thức giữa tháng thì tháng sau tính bù 7/13; bảo lưu và nghỉ học dừng tính phí.
+  4. ✅ Đóng một phần thì phiếu thành PARTIAL; quá hạn thì OVERDUE và nhắc một lần; số còn lại thành "Nợ kỳ trước" của phiếu sau, phiếu cũ bị khóa (1071); công nợ không tính trùng.
+  5. ✅ Không có API xóa phiếu; hủy phiếu đã có thanh toán bị từ chối (1070); dòng điều chỉnh cần lý do và ghi nhật ký (giá trị cũ và mới).
+  6. ✅ Giáo viên nhận 403 ở mọi API học phí; gia đình chỉ thấy phiếu đã phát hành của con mình, phiếu của học sinh khác (hay mã không tồn tại) trả 403.
+  7. ✅ Công thức giảm giá, tỉ lệ, nợ cũ (cả nợ âm), làm tròn đến 1.000 đ.
+- **Chạy thử trên MySQL:** khởi động điền `billableFrom` cho 2 ghi danh cũ; lập phiếu tháng 01/2027 báo đúng lớp chưa có mức phí.
+
 ## Chạy thử demo
 
 - Chạy: `./mvnw spring-boot:run` (cần MySQL) và `cd frontend && npm run dev`, rồi mở http://localhost:5173.
@@ -147,3 +189,5 @@
 - `TEST_GUIDE.md`, `*_SUMMARY.md`, `COMPLETION_CHECKLIST.md`, `DOCUMENTATION_INDEX.md` ở thư mục gốc đã lỗi thời.
 - Token chưa tự refresh ở frontend: hết hạn sau 1 giờ thì người dùng phải đăng nhập lại.
 - HTTPS do reverse proxy đảm nhiệm khi triển khai, chưa cấu hình.
+- Danh sách điểm danh của buổi đã qua (giai đoạn 3) chỉ dựa vào `heldAt` hiện tại, nên học sinh đã bảo lưu rồi học lại vẫn hiện trong các buổi lúc đang bảo lưu. Tính học phí thì đã dùng lịch sử `enrollment_holds`.
+- Biên lai in từ trình duyệt (chưa xuất PDF hay gửi email). Thanh toán trực tuyến, QR động, hóa đơn điện tử nằm ngoài phạm vi giai đoạn 4.

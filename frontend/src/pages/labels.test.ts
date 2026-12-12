@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
 import { describe, expect, it } from 'vitest';
-import { formatSchedule, formatSessionTime, weekStart, weekdayLabel } from './labels';
+import { formatMoney, formatPeriod, formatSchedule, formatSessionTime, weekStart, weekdayLabel } from './labels';
 
 describe('weekdayLabel', () => {
   it('uses the Vietnamese numbering with Sunday as CN', () => {
@@ -39,5 +39,18 @@ describe('session labels', () => {
     expect(weekStart(dayjs('2026-12-12')).format('YYYY-MM-DD')).toBe('2026-12-07');
     expect(weekStart(dayjs('2026-12-14')).format('YYYY-MM-DD')).toBe('2026-12-14');
     expect(weekStart(dayjs('2026-12-20')).format('YYYY-MM-DD')).toBe('2026-12-14');
+  });
+});
+
+describe('money labels', () => {
+  it('groups thousands with dots and keeps the sign', () => {
+    expect(formatMoney(1250000)).toBe('1.250.000 đ');
+    expect(formatMoney(0)).toBe('0 đ');
+    expect(formatMoney(-92000)).toBe('−92.000 đ');
+    expect(formatMoney(undefined)).toBe('—');
+  });
+
+  it('shows a month as MM/yyyy', () => {
+    expect(formatPeriod('2027-01')).toBe('01/2027');
   });
 });

@@ -53,4 +53,26 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, String> 
     /** A teacher may see a student who is in one of the teacher's classes (including on hold). */
     boolean existsByStudentIdAndClazzTeacherUserIdAndStatusIn(String studentId, String userId,
                                                               Collection<EnrollmentStatus> statuses);
+
+    /**
+     * Phase 4 billing: enrollments that could be charged in [from, to]: fees started (not only a trial), joined by
+     * the end, not left before the start.
+     */
+    @Query("""
+            select e from Enrollment e join fetch e.student join fetch e.clazz
+            where e.billableFrom is not null and e.billableFrom <= :to and e.joinedAt <= :to
+              and (e.leftAt is null or e.leftAt >= :from)
+            """)
+    List<Enrollment> findBillable(java.time.LocalDate from, java.time.LocalDate to);
+
+    /**
+     * Enrollments made before phase 4 have no billableFrom. An ACTIVE one without it can only be such an old row
+     * (new code always sets it), so its fees start on its join day.
+     */
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("""
+            update Enrollment e set e.billableFrom = e.joinedAt
+            where e.billableFrom is null and e.status = com.devteria.identity_service.enums.EnrollmentStatus.ACTIVE
+            """)
+    int fillMissingBillableFrom();
 }

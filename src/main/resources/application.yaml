@@ -30,6 +30,15 @@ app:
     max-makeups-per-month: 2      # BR-07: số buổi bù tối đa / học sinh / lớp / tháng
     absence-notice-lead: 0m       # BR-06: phải báo nghỉ trước giờ bắt đầu buổi ít nhất bao lâu
     generate-on-startup: true     # AD-06: cũng sinh buổi một lần khi khởi động
+  fees:
+    generate-cron: "0 0 2 1 * *"  # AD-10: lập phiếu DRAFT lúc 2h sáng ngày 1 hằng tháng
+    overdue-cron: "0 30 7 * * *"  # AD-10: mỗi sáng đánh dấu phiếu quá hạn và nhắc gia đình
+    due-days: 10                  # hạn đóng: số ngày sau khi phát hành phiếu
+    round-to: 1000                # làm tròn đến 1.000 đ
+    bank-name: ""                 # PH-08: thông tin chuyển khoản hiện cho gia đình
+    bank-account: ""
+    bank-holder: ""
+    transfer-note: "HP {code} {student}"  # nội dung chuyển khoản; {code} = mã phiếu, {student} = mã học sinh
   init:
     admin-username: admin     # tài khoản ADMIN đầu tiên, tạo khi chưa có ADMIN nào
     admin-password: admin     # bắt buộc đổi ở lần đăng nhập đầu

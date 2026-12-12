@@ -8,5 +8,7 @@ public record DiscountRequest(
         @NotNull(message = "FIELD_REQUIRED")
         @Min(value = 0, message = "VALUE_OUT_OF_RANGE")
         @Max(value = 100, message = "VALUE_OUT_OF_RANGE")
-        Integer discountPercent) {
+        Integer discountPercent,
+        /** Why (AD-10): siblings, scholarship, paying ahead, other. */
+        com.devteria.identity_service.enums.DiscountReason reason) {
 }

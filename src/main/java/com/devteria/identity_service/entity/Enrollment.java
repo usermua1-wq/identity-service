@@ -1,5 +1,6 @@
 package com.devteria.identity_service.entity;
 
+import com.devteria.identity_service.enums.DiscountReason;
 import com.devteria.identity_service.enums.EnrollmentStatus;
 import jakarta.persistence.*;
 import lombok.*;
@@ -50,6 +51,17 @@ public class Enrollment {
 
     /** Discount on the fee, 0..100. Used in phase 4. */
     int discountPercent;
+
+    /** Why the discount was given (AD-10). */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    DiscountReason discountReason;
+
+    /**
+     * The first day fees are charged: the join day, or the day a trial became ACTIVE. Null while still on trial
+     * (or if the trial ended without joining): a trial is never charged (BR-11).
+     */
+    LocalDate billableFrom;
 
     /** The enrollment this one was transferred from, if any. */
     String transferredFromId;

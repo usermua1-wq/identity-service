@@ -2,7 +2,12 @@ import dayjs from 'dayjs';
 import type {
   AttendanceStatus,
   ClassStatus,
+  DiscountReason,
   EnrollmentStatus,
+  FeeType,
+  InvoiceLineKind,
+  InvoiceStatus,
+  PaymentMethod,
   NotificationType,
   ScheduleSlot,
   Session,
@@ -98,6 +103,8 @@ export const NOTIFICATION_TYPE: Record<NotificationType, { label: string; color:
   ABSENCE_ALERT: { label: 'Vắng không báo', color: 'red' },
   MAKEUP_SCHEDULED: { label: 'Lịch học bù', color: 'green' },
   MAKEUP_REMOVED: { label: 'Hủy học bù', color: 'default' },
+  INVOICE_ISSUED: { label: 'Phiếu thu', color: 'blue' },
+  PAYMENT_REMINDER: { label: 'Nhắc học phí', color: 'orange' },
 };
 
 /** "T2 14/12 · 18:00–19:30" */
@@ -114,3 +121,48 @@ export function weekStart(date: dayjs.Dayjs): dayjs.Dayjs {
 }
 
 export const ISO_DATE = 'YYYY-MM-DD';
+
+/** 1250000 → "1.250.000 đ"; negative amounts keep their sign. */
+export function formatMoney(amount?: number | null): string {
+  if (amount == null) return '—';
+  const sign = amount < 0 ? '−' : '';
+  return `${sign}${Math.abs(amount).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')} đ`;
+}
+
+/** "2027-01" → "01/2027". */
+export function formatPeriod(period: string): string {
+  const [year, month] = period.split('-');
+  return `${month}/${year}`;
+}
+
+export const INVOICE_STATUS: Record<InvoiceStatus, { label: string; color: string }> = {
+  DRAFT: { label: 'Nháp', color: 'default' },
+  ISSUED: { label: 'Chưa đóng', color: 'blue' },
+  PARTIAL: { label: 'Đóng một phần', color: 'gold' },
+  PAID: { label: 'Đã đóng đủ', color: 'green' },
+  OVERDUE: { label: 'Quá hạn', color: 'red' },
+  VOID: { label: 'Đã hủy', color: 'default' },
+};
+
+export const FEE_TYPE: Record<FeeType, string> = {
+  MONTHLY: 'Theo tháng',
+  PER_SESSION: 'Theo buổi',
+};
+
+export const PAYMENT_METHOD: Record<PaymentMethod, string> = {
+  CASH: 'Tiền mặt',
+  TRANSFER: 'Chuyển khoản',
+};
+
+export const DISCOUNT_REASON: Record<DiscountReason, string> = {
+  SIBLING: 'Anh chị em',
+  SCHOLARSHIP: 'Học bổng',
+  PREPAID: 'Đóng trước',
+  OTHER: 'Khác',
+};
+
+export const LINE_KIND: Record<InvoiceLineKind, string> = {
+  CHARGE: 'Học phí',
+  ADJUSTMENT: 'Điều chỉnh tháng trước',
+  MANUAL: 'Điều chỉnh',
+};

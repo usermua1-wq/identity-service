@@ -3,9 +3,9 @@ import type { Dayjs } from 'dayjs';
 import { useEffect, useState } from 'react';
 import { classesApi, enrollmentsApi } from '../../api/endpoints';
 import { errorMessage } from '../../api/errors';
-import type { Enrollment } from '../../api/types';
+import type { DiscountReason, Enrollment } from '../../api/types';
 import { useRunner } from '../../hooks/useAsync';
-import { formatSchedule } from '../labels';
+import { DISCOUNT_REASON, formatSchedule, options } from '../labels';
 
 /** AD-08 buttons for one enrollment: trial → active, hold, resume, transfer, leave, discount. */
 export function EnrollmentActions({ enrollment, onChanged }: { enrollment: Enrollment; onChanged: () => void }) {
@@ -76,7 +76,7 @@ function EnrollmentDialog({
   onDone: () => void;
 }) {
   const { message } = App.useApp();
-  const [form] = Form.useForm<{ toClassId?: string; date?: Dayjs; discountPercent?: number }>();
+  const [form] = Form.useForm<{ toClassId?: string; date?: Dayjs; discountPercent?: number; discountReason?: DiscountReason }>();
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [classOptions, setClassOptions] = useState<{ value: string; label: string }[]>([]);
@@ -85,7 +85,7 @@ function EnrollmentDialog({
     if (!kind) return;
     setError(undefined);
     form.resetFields();
-    form.setFieldsValue({ discountPercent: enrollment.discountPercent });
+    form.setFieldsValue({ discountPercent: enrollment.discountPercent, discountReason: enrollment.discountReason ?? undefined });
     if (kind === 'transfer') {
       void Promise.all([classesApi.list({ status: 'ACTIVE', size: 100 }), classesApi.list({ status: 'UPCOMING', size: 100 })])
         .then(([a, b]) =>
@@ -107,7 +107,7 @@ function EnrollmentDialog({
       const date = values.date?.format('YYYY-MM-DD');
       if (kind === 'transfer') await enrollmentsApi.transfer(enrollment.id, values.toClassId!, date);
       if (kind === 'leave') await enrollmentsApi.leave(enrollment.id, date);
-      if (kind === 'discount') await enrollmentsApi.discount(enrollment.id, values.discountPercent ?? 0);
+      if (kind === 'discount') await enrollmentsApi.discount(enrollment.id, values.discountPercent ?? 0, values.discountReason);
       message.success('Đã lưu.');
       onDone();
     } catch (e) {
@@ -151,9 +151,14 @@ function EnrollmentDialog({
           </Form.Item>
         )}
         {kind === 'discount' && (
-          <Form.Item name="discountPercent" label="Giảm học phí (%)" rules={[{ required: true, message: 'Nhập mức giảm' }]}>
+          <>
+            <Form.Item name="discountPercent" label="Giảm học phí (%)" rules={[{ required: true, message: 'Nhập mức giảm' }]}>
             <InputNumber min={0} max={100} style={{ width: '100%' }} />
           </Form.Item>
+            <Form.Item name="discountReason" label="Lý do giảm">
+              <Select allowClear options={options(DISCOUNT_REASON)} />
+            </Form.Item>
+          </>
         )}
       </Form>
     </Modal>

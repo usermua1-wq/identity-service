@@ -32,6 +32,13 @@ public class NotificationService {
     /** Sends the alert to every FAMILY account linked to the student. Returns how many accounts got it. */
     @Transactional
     public int notifyFamilies(String studentId, NotificationType type, String title, String message, String sessionId) {
+        return notifyFamilies(studentId, type, title, message, sessionId, null);
+    }
+
+    /** The same, pointing at an invoice (phase 4). */
+    @Transactional
+    public int notifyFamilies(String studentId, NotificationType type, String title, String message, String sessionId,
+                              String invoiceId) {
         int sent = 0;
         for (AccountStudent link : accountStudentRepository.findByStudentId(studentId)) {
             notificationRepository.save(Notification.builder()
@@ -41,6 +48,7 @@ public class NotificationService {
                     .message(message)
                     .studentId(studentId)
                     .sessionId(sessionId)
+                    .invoiceId(invoiceId)
                     .createdAt(clock.instant())
                     .build());
             sent++;

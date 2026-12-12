@@ -106,4 +106,44 @@ public final class AuditSnapshots {
                     n.getMakeupSession() == null ? null : n.getMakeupSession().getId(), n.getStatus());
         }
     }
+
+    // ----- Phase 4 -----
+
+    public record FeePlanSnapshot(String id, String classId, com.devteria.identity_service.enums.FeeType type,
+                                  long unitPrice, LocalDate effectiveFrom) {
+        public static FeePlanSnapshot of(FeePlan p) {
+            return new FeePlanSnapshot(p.getId(), p.getClazz().getId(), p.getType(), p.getUnitPrice(), p.getEffectiveFrom());
+        }
+    }
+
+    public record InvoiceLineSnapshot(com.devteria.identity_service.enums.InvoiceLineKind kind, String enrollmentId,
+                                      String period, String description, int billableSessions, long unitPrice,
+                                      long amount, long discount, String reason) {
+        public static InvoiceLineSnapshot of(InvoiceLine l) {
+            return new InvoiceLineSnapshot(l.getKind(), l.getEnrollment() == null ? null : l.getEnrollment().getId(),
+                    l.getPeriod(), l.getDescription(), l.getBillableSessions(), l.getUnitPrice(), l.getAmount(),
+                    l.getDiscount(), l.getReason());
+        }
+    }
+
+    public record InvoiceSnapshot(String id, String code, String studentId, String period, long total, long discount,
+                                  long previousDebt, long amountDue, long paidAmount, LocalDate dueDate,
+                                  com.devteria.identity_service.enums.InvoiceStatus status, String carriedToId,
+                                  String voidReason, List<InvoiceLineSnapshot> lines) {
+        public static InvoiceSnapshot of(Invoice i) {
+            return new InvoiceSnapshot(i.getId(), i.getCode(), i.getStudent().getId(), i.getPeriod(), i.getTotal(),
+                    i.getDiscount(), i.getPreviousDebt(), i.getAmountDue(), i.getPaidAmount(), i.getDueDate(),
+                    i.getStatus(), i.getCarriedToId(), i.getVoidReason(),
+                    i.getLines().stream().map(InvoiceLineSnapshot::of).toList());
+        }
+    }
+
+    public record PaymentSnapshot(String id, String code, String invoiceId, long amount,
+                                  com.devteria.identity_service.enums.PaymentMethod method, java.time.Instant paidAt,
+                                  String receivedBy, String note) {
+        public static PaymentSnapshot of(Payment p) {
+            return new PaymentSnapshot(p.getId(), p.getCode(), p.getInvoice().getId(), p.getAmount(), p.getMethod(),
+                    p.getPaidAt(), p.getReceivedBy(), p.getNote());
+        }
+    }
 }

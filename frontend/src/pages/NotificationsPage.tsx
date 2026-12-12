@@ -2,11 +2,15 @@ import { Button, Card, Empty, List, Pagination, Space, Tag, Typography } from 'a
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { notificationsApi } from '../api/endpoints';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../auth/AuthContext';
 import { useAsync, useRunner } from '../hooks/useAsync';
 import { NOTIFICATION_TYPE } from './labels';
 
 /** PH-11: the user's own alerts, newest first. Opening the page doesn't mark them read; tapping one does. */
 export function NotificationsPage() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const run = useRunner();
   const [page, setPage] = useState(0);
   const { data, loading, reload } = useAsync(() => notificationsApi.list(page, 20), [page]);
@@ -33,8 +37,9 @@ export function NotificationsPage() {
                   await notificationsApi.markRead(n.id).catch(() => undefined);
                   await reload();
                 }
+                if (n.invoiceId && user?.role === 'FAMILY') navigate('/family/fees');
               }}
-              style={{ cursor: n.readAt ? 'default' : 'pointer', background: n.readAt ? undefined : '#e6f4ff', padding: 12 }}
+              style={{ cursor: n.readAt && !n.invoiceId ? 'default' : 'pointer', background: n.readAt ? undefined : '#e6f4ff', padding: 12 }}
             >
               <Space orientation="vertical" size={2} style={{ width: '100%' }}>
                 <Space wrap>

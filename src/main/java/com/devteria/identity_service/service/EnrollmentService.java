@@ -5,14 +5,17 @@ import com.devteria.identity_service.dto.request.TransferRequest;
 import com.devteria.identity_service.dto.response.EnrollmentDTO;
 import com.devteria.identity_service.entity.Clazz;
 import com.devteria.identity_service.entity.Enrollment;
+import com.devteria.identity_service.entity.EnrollmentHold;
 import com.devteria.identity_service.entity.Student;
 import com.devteria.identity_service.enums.AuditAction;
+import com.devteria.identity_service.enums.DiscountReason;
 import com.devteria.identity_service.enums.EnrollmentStatus;
 import com.devteria.identity_service.enums.StudentStatus;
 import com.devteria.identity_service.exception.AppException;
 import com.devteria.identity_service.exception.ErrorCode;
 import com.devteria.identity_service.repository.ClassRepository;
 import com.devteria.identity_service.repository.EnrollmentRepository;
+import com.devteria.identity_service.repository.EnrollmentHoldRepository;
 import com.devteria.identity_service.repository.StudentRepository;
 import com.devteria.identity_service.service.AuditSnapshots.EnrollmentSnapshot;
 import lombok.AccessLevel;
@@ -38,6 +41,7 @@ public class EnrollmentService {
     EnrollmentRepository enrollmentRepository;
     StudentRepository studentRepository;
     ClassRepository classRepository;
+    EnrollmentHoldRepository enrollmentHoldRepository;
     ScheduleRules scheduleRules;
     AuditService auditService;
     Clock clock;
@@ -55,7 +59,10 @@ public class EnrollmentService {
                 .clazz(clazz)
                 .joinedAt(joinedAt)
                 .status(request.trial() ? EnrollmentStatus.TRIAL : EnrollmentStatus.ACTIVE)
+                .billableFrom(request.trial() ? null : joinedAt)
                 .discountPercent(request.discountPercent() == null ? 0 : request.discountPercent())
+                .discountReason(request.discountPercent() == null || request.discountPercent() == 0 ? null : request.discountReason())
+                .discountReason(request.discountPercent() == null || request.discountPercent() == 0 ? null : request.discountReason())
                 .build());
         auditService.record(AuditAction.CREATE, AuditService.ENROLLMENTS_TABLE, enrollment.getId(), null,
                 EnrollmentSnapshot.of(enrollment));
@@ -67,6 +74,8 @@ public class EnrollmentService {
     public EnrollmentDTO activate(String enrollmentId) {
         Enrollment enrollment = findEnrollment(enrollmentId);
         requireStatus(enrollment, Set.of(EnrollmentStatus.TRIAL));
+        // Fees start today (or on the join day, if that is later): the trial itself is free (BR-11).
+        enrollment.setBillableFrom(ScheduleRules.later(enrollment.getJoinedAt(), today()));
         return changeStatus(enrollment, EnrollmentStatus.ACTIVE, null);
     }
 
@@ -76,6 +85,7 @@ public class EnrollmentService {
         Enrollment enrollment = findEnrollment(enrollmentId);
         requireStatus(enrollment, ScheduleRules.SEATED);
         enrollment.setHeldAt(today());
+        enrollmentHoldRepository.save(EnrollmentHold.builder().enrollment(enrollment).fromDate(today()).build());
         return changeStatus(enrollment, EnrollmentStatus.ON_HOLD, null);
     }
 
@@ -96,6 +106,11 @@ public class EnrollmentService {
                     Schedules.slots(clazz.getSchedules()), clazz.getId(), enrollment.getId());
         }
         enrollment.setHeldAt(null);
+        closeHold(enrollment, today());
+        if (enrollment.getBillableFrom() == null) {
+            // Held while still on trial: coming back means joining for real, so fees start now.
+            enrollment.setBillableFrom(today());
+        }
         return changeStatus(enrollment, EnrollmentStatus.ACTIVE, null);
     }
 
@@ -108,6 +123,7 @@ public class EnrollmentService {
         if (leftAt.isBefore(enrollment.getJoinedAt())) {
             throw new AppException(ErrorCode.DATE_RANGE_INVALID);
         }
+        closeHold(enrollment, leftAt);
         return changeStatus(enrollment, EnrollmentStatus.LEFT, leftAt);
     }
 
@@ -134,6 +150,7 @@ public class EnrollmentService {
                 ? EnrollmentStatus.TRIAL : EnrollmentStatus.ACTIVE;
         old.setStatus(EnrollmentStatus.LEFT);
         old.setLeftAt(date);
+        closeHold(old, date);
         enrollmentRepository.save(old);
         auditService.record(AuditAction.UPDATE, AuditService.ENROLLMENTS_TABLE, old.getId(), before,
                 EnrollmentSnapshot.of(old));
@@ -144,6 +161,8 @@ public class EnrollmentService {
                 .joinedAt(date)
                 .status(newStatus)
                 .discountPercent(old.getDiscountPercent())
+                .discountReason(old.getDiscountReason())
+                .billableFrom(newStatus == EnrollmentStatus.TRIAL ? null : date)
                 .transferredFromId(old.getId())
                 .build());
         auditService.record(AuditAction.CREATE, AuditService.ENROLLMENTS_TABLE, moved.getId(), null,
@@ -152,14 +171,23 @@ public class EnrollmentService {
     }
 
     @Transactional
-    public EnrollmentDTO updateDiscount(String enrollmentId, int discountPercent) {
+    public EnrollmentDTO updateDiscount(String enrollmentId, int discountPercent, DiscountReason reason) {
         Enrollment enrollment = findEnrollment(enrollmentId);
         EnrollmentSnapshot before = EnrollmentSnapshot.of(enrollment);
         enrollment.setDiscountPercent(discountPercent);
+        enrollment.setDiscountReason(discountPercent == 0 ? null : reason);
         enrollmentRepository.save(enrollment);
         auditService.record(AuditAction.UPDATE, AuditService.ENROLLMENTS_TABLE, enrollmentId, before,
                 EnrollmentSnapshot.of(enrollment));
         return EnrollmentDTO.of(enrollment);
+    }
+
+    /** Ends the open hold, if any: fees resume from that day (BR-12). */
+    private void closeHold(Enrollment enrollment, LocalDate day) {
+        enrollmentHoldRepository.findFirstByEnrollmentIdAndToDateIsNull(enrollment.getId()).ifPresent(hold -> {
+            hold.setToDate(day);
+            enrollmentHoldRepository.save(hold);
+        });
     }
 
     /**

@@ -181,6 +181,8 @@ export interface Enrollment {
   leftAt?: string | null;
   status: EnrollmentStatus;
   discountPercent: number;
+  discountReason?: DiscountReason | null;
+  billableFrom?: string | null;
   transferredFromId?: string | null;
 }
 
@@ -248,7 +250,7 @@ export type SessionType = 'REGULAR' | 'MAKEUP';
 export type SessionStatus = 'SCHEDULED' | 'DONE' | 'CANCELLED';
 export type AttendanceStatus = 'PRESENT' | 'LATE' | 'ABSENT_NOTIFIED' | 'ABSENT_UNNOTIFIED';
 export type AbsenceStatus = 'ACTIVE' | 'CANCELLED';
-export type NotificationType = 'ABSENCE_ALERT' | 'MAKEUP_SCHEDULED' | 'MAKEUP_REMOVED';
+export type NotificationType = 'ABSENCE_ALERT' | 'MAKEUP_SCHEDULED' | 'MAKEUP_REMOVED' | 'INVOICE_ISSUED' | 'PAYMENT_REMINDER';
 
 export interface Session {
   id: string;
@@ -360,6 +362,7 @@ export interface AppNotification {
   message: string;
   studentId?: string | null;
   sessionId?: string | null;
+  invoiceId?: string | null;
   createdAt: string;
   readAt?: string | null;
 }
@@ -379,4 +382,110 @@ export interface MakeupSessionInput {
   roomId?: string;
   teacherId?: string;
   wholeClass: boolean;
+}
+
+// ----- Phase 4: fees -----
+
+export type FeeType = 'MONTHLY' | 'PER_SESSION';
+export type InvoiceStatus = 'DRAFT' | 'ISSUED' | 'PARTIAL' | 'PAID' | 'OVERDUE' | 'VOID';
+export type InvoiceLineKind = 'CHARGE' | 'ADJUSTMENT' | 'MANUAL';
+export type PaymentMethod = 'CASH' | 'TRANSFER';
+export type DiscountReason = 'SIBLING' | 'SCHOLARSHIP' | 'PREPAID' | 'OTHER';
+
+export interface FeePlan {
+  id: string;
+  classId: string;
+  type: FeeType;
+  unitPrice: number;
+  effectiveFrom: string;
+}
+
+export interface Invoice {
+  id: string;
+  code: string;
+  studentId: string;
+  studentCode: string;
+  studentName: string;
+  period: string;
+  total: number;
+  discount: number;
+  previousDebt: number;
+  amountDue: number;
+  paidAmount: number;
+  remaining: number;
+  dueDate?: string | null;
+  status: InvoiceStatus;
+  issuedAt?: string | null;
+  locked: boolean;
+  voidReason?: string | null;
+}
+
+export interface InvoiceLine {
+  id: string;
+  kind: InvoiceLineKind;
+  classId?: string | null;
+  className?: string | null;
+  period: string;
+  description: string;
+  feeType?: FeeType | null;
+  billableSessions: number;
+  plannedSessions: number;
+  unitPrice: number;
+  discountPercent: number;
+  amount: number;
+  discount: number;
+  net: number;
+  reason?: string | null;
+}
+
+export interface Payment {
+  id: string;
+  code: string;
+  invoiceId: string;
+  invoiceCode: string;
+  period: string;
+  studentCode: string;
+  studentName: string;
+  amount: number;
+  method: PaymentMethod;
+  paidAt: string;
+  receivedByName?: string | null;
+  note?: string | null;
+}
+
+export interface TransferInfo {
+  bankName: string;
+  bankAccount: string;
+  bankHolder: string;
+  note: string;
+}
+
+export interface InvoiceDetail {
+  invoice: Invoice;
+  lines: InvoiceLine[];
+  payments: Payment[];
+  transfer?: TransferInfo | null;
+}
+
+export interface InvoiceGeneration {
+  period: string;
+  created: number;
+  updated: number;
+  skipped: number;
+  voided: number;
+  classesWithoutPlan: string[];
+}
+
+export interface DebtReport {
+  items: Invoice[];
+  total: number;
+  count: number;
+}
+
+export interface RevenueReport {
+  month: string;
+  billed: number;
+  collected: number;
+  outstanding: number;
+  classes: { classId: string; className: string; billed: number }[];
 }

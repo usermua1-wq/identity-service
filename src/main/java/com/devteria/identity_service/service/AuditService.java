@@ -50,6 +50,9 @@ public class AuditService {
     public static final String SESSIONS_TABLE = "sessions";
     public static final String ATTENDANCES_TABLE = "attendances";
     public static final String ABSENCE_NOTICES_TABLE = "absence_notices";
+    public static final String FEE_PLANS_TABLE = "fee_plans";
+    public static final String INVOICES_TABLE = "invoices";
+    public static final String PAYMENTS_TABLE = "payments";
 
     AuditLogRepository auditLogRepository;
     UserRepository userRepository;

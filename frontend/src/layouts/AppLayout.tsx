@@ -14,6 +14,8 @@ const MENUS: Record<Role, { key: string; label: string }[]> = {
     { key: '/admin/teachers', label: 'Giáo viên' },
     { key: '/admin/sessions', label: 'Buổi học' },
     { key: '/admin/absences', label: 'Báo nghỉ & học bù' },
+    { key: '/admin/invoices', label: 'Phiếu thu' },
+    { key: '/admin/debts', label: 'Công nợ' },
     { key: '/admin/timetable', label: 'Lịch tổng' },
     { key: '/admin/reports', label: 'Báo cáo' },
     { key: '/admin/catalog', label: 'Danh mục' },
@@ -27,6 +29,7 @@ const MENUS: Record<Role, { key: string; label: string }[]> = {
   FAMILY: [
     { key: '/family/schedule', label: 'Lịch học & báo nghỉ' },
     { key: '/family/attendance', label: 'Điểm danh' },
+    { key: '/family/fees', label: 'Học phí' },
     { key: '/family', label: 'Lớp đang học' },
   ],
 };

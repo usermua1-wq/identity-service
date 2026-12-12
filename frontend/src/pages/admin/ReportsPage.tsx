@@ -1,11 +1,11 @@
-import { Card, DatePicker, Select, Space, Table, Tabs, Typography } from 'antd';
+import { Card, DatePicker, Select, Space, Statistic, Table, Tabs, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 import { useState } from 'react';
-import { classesApi, reportsApi } from '../../api/endpoints';
+import { classesApi, feesApi, reportsApi } from '../../api/endpoints';
 import type { AttendanceReportRow } from '../../api/types';
 import { useAsync } from '../../hooks/useAsync';
-import { ISO_DATE } from '../labels';
+import { ISO_DATE, formatMoney } from '../labels';
 
 const rate = (r?: number | null) => (r == null ? '—' : `${r}%`);
 
@@ -17,6 +17,7 @@ export function ReportsPage() {
         items={[
           { key: 'attendance', label: 'Chuyên cần', children: <AttendanceReportTab /> },
           { key: 'teaching', label: 'Số buổi dạy', children: <TeachingReportTab /> },
+          { key: 'revenue', label: 'Doanh thu', children: <RevenueReportTab /> },
         ]}
       />
     </Card>
@@ -104,6 +105,47 @@ function TeachingReportTab() {
         columns={[
           { title: 'Giáo viên', dataIndex: 'fullName' },
           { title: 'Số buổi đã dạy', dataIndex: 'doneSessions', sorter: (a, b) => a.doneSessions - b.doneSessions },
+        ]}
+      />
+    </Space>
+  );
+}
+
+function RevenueReportTab() {
+  const [month, setMonth] = useState(() => dayjs().startOf('month'));
+  const { data, loading } = useAsync(() => feesApi.revenue(month.format('YYYY-MM')), [month.valueOf()]);
+  return (
+    <Space orientation="vertical" size={16} style={{ width: '100%' }}>
+      <DatePicker
+        picker="month"
+        format="MM/YYYY"
+        allowClear={false}
+        value={month}
+        onChange={(m) => m && setMonth(m.startOf('month'))}
+      />
+      <Space wrap size={32}>
+        <Statistic title="Học phí của tháng (đã phát hành)" value={formatMoney(data?.billed ?? 0)} loading={loading} />
+        <Statistic title="Tiền thu trong tháng" value={formatMoney(data?.collected ?? 0)} loading={loading} />
+        <Statistic title="Tổng công nợ hiện tại" value={formatMoney(data?.outstanding ?? 0)} loading={loading} />
+      </Space>
+      <Typography.Text type="secondary">
+        Học phí của tháng tính sau giảm giá, gồm cả phần điều chỉnh của tháng đó ở phiếu tháng sau.
+      </Typography.Text>
+      <Table
+        rowKey="classId"
+        size="small"
+        loading={loading}
+        pagination={false}
+        dataSource={data?.classes}
+        columns={[
+          { title: 'Lớp', dataIndex: 'className' },
+          {
+            title: 'Học phí',
+            dataIndex: 'billed',
+            align: 'right',
+            render: formatMoney,
+            sorter: (a, b) => a.billed - b.billed,
+          },
         ]}
       />
     </Space>

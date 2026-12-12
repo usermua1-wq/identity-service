@@ -8,3 +8,18 @@
 .audit-changed td {
   background: #fffbe6;
 }
+
+/* Printing a receipt: only the page content, without the menu, the header or the buttons. */
+@media print {
+  .ant-layout-sider,
+  .ant-layout-header,
+  .no-print {
+    display: none !important;
+  }
+  .ant-layout-content {
+    padding: 0 !important;
+  }
+  .print-area {
+    border: none !important;
+  }
+}

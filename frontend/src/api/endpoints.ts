@@ -13,6 +13,17 @@ import type {
   Role,
   Room,
   AbsenceStatus,
+  DebtReport,
+  DiscountReason,
+  FeePlan,
+  FeeType,
+  InvoiceDetail,
+  InvoiceGeneration,
+  InvoiceStatus,
+  PaymentMethod,
+  RevenueReport,
+  Payment,
+  Invoice,
   Absence,
   AppNotification,
   AttendanceItem,
@@ -165,7 +176,14 @@ export const classesApi = {
 };
 
 export const enrollmentsApi = {
-  enroll: (body: { studentId: string; classId: string; trial?: boolean; joinedAt?: string; discountPercent?: number }) =>
+  enroll: (body: {
+    studentId: string;
+    classId: string;
+    trial?: boolean;
+    joinedAt?: string;
+    discountPercent?: number;
+    discountReason?: DiscountReason;
+  }) =>
     unwrap<Enrollment>(api.post('/admin/enrollments', body)),
   activate: (id: string) => unwrap<Enrollment>(api.post(`/admin/enrollments/${id}/activate`)),
   hold: (id: string) => unwrap<Enrollment>(api.post(`/admin/enrollments/${id}/hold`)),
@@ -173,8 +191,8 @@ export const enrollmentsApi = {
   leave: (id: string, date?: string) => unwrap<Enrollment>(api.post(`/admin/enrollments/${id}/leave`, { date })),
   transfer: (id: string, toClassId: string, date?: string) =>
     unwrap<Enrollment>(api.post(`/admin/enrollments/${id}/transfer`, { toClassId, date })),
-  discount: (id: string, discountPercent: number) =>
-    unwrap<Enrollment>(api.put(`/admin/enrollments/${id}/discount`, { discountPercent })),
+  discount: (id: string, discountPercent: number, reason?: DiscountReason) =>
+    unwrap<Enrollment>(api.put(`/admin/enrollments/${id}/discount`, { discountPercent, reason })),
 };
 
 export const teacherPortalApi = {
@@ -243,4 +261,33 @@ export const notificationsApi = {
   unreadCount: () => unwrap<{ unread: number }>(api.get('/me/notifications/unread-count')),
   markRead: (id: number) => unwrap<AppNotification>(api.post(`/me/notifications/${id}/read`)),
   markAllRead: () => unwrap<void>(api.post('/me/notifications/read-all')),
+};
+
+export const feesApi = {
+  plans: (classId: string) => unwrap<FeePlan[]>(api.get(`/admin/classes/${classId}/fee-plans`)),
+  createPlan: (classId: string, body: { type: FeeType; unitPrice: number; effectiveFrom: string }) =>
+    unwrap<FeePlan>(api.post(`/admin/classes/${classId}/fee-plans`, body)),
+  deletePlan: (classId: string, planId: string) => unwrap<void>(api.delete(`/admin/classes/${classId}/fee-plans/${planId}`)),
+  invoices: (params: { period?: string; status?: InvoiceStatus; classId?: string; q?: string; page?: number; size?: number }) =>
+    unwrap<Page<Invoice>>(api.get('/admin/invoices', { params })),
+  invoice: (id: string) => unwrap<InvoiceDetail>(api.get(`/admin/invoices/${id}`)),
+  generate: (period: string) => unwrap<InvoiceGeneration>(api.post('/admin/invoices/generate', { period })),
+  issue: (id: string) => unwrap<Invoice>(api.post(`/admin/invoices/${id}/issue`)),
+  issueAll: (period: string) => unwrap<{ issued: number }>(api.post('/admin/invoices/issue-all', { period })),
+  voidInvoice: (id: string, reason: string) => unwrap<Invoice>(api.post(`/admin/invoices/${id}/void`, { reason })),
+  addLine: (id: string, body: { description: string; amount: number; reason: string }) =>
+    unwrap<InvoiceDetail>(api.post(`/admin/invoices/${id}/lines`, body)),
+  removeLine: (id: string, lineId: string) => unwrap<InvoiceDetail>(api.delete(`/admin/invoices/${id}/lines/${lineId}`)),
+  pay: (id: string, body: { amount: number; method: PaymentMethod; paidAt?: string; note?: string }) =>
+    unwrap<Payment>(api.post(`/admin/invoices/${id}/payments`, body)),
+  receipt: (paymentId: string) => unwrap<Payment>(api.get(`/admin/payments/${paymentId}`)),
+  debts: (params: { period?: string; classId?: string }) => unwrap<DebtReport>(api.get('/admin/debts', { params })),
+  remind: (invoiceIds?: string[]) => unwrap<{ reminded: number }>(api.post('/admin/debts/remind', { invoiceIds })),
+  revenue: (month: string) => unwrap<RevenueReport>(api.get('/admin/reports/revenue', { params: { month } })),
+};
+
+export const familyFeesApi = {
+  invoices: (studentId: string) => unwrap<Invoice[]>(api.get(`/family/students/${studentId}/invoices`)),
+  payments: (studentId: string) => unwrap<Payment[]>(api.get(`/family/students/${studentId}/payments`)),
+  invoice: (id: string) => unwrap<InvoiceDetail>(api.get(`/family/invoices/${id}`)),
 };
