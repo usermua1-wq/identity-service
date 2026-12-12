@@ -1,6 +1,18 @@
 import { api, unwrap } from './client';
 import type {
   AuditLog,
+  ClassStats,
+  ClassTest,
+  CommentSheet,
+  Homework,
+  HomeworkDetail,
+  HomeworkInput,
+  HomeworkMark,
+  JournalEntry,
+  StudentComment,
+  StudentHomework,
+  StudentScore,
+  TestDetail,
   ClassInfo,
   ClassInput,
   ClassStatus,
@@ -290,4 +302,56 @@ export const familyFeesApi = {
   invoices: (studentId: string) => unwrap<Invoice[]>(api.get(`/family/students/${studentId}/invoices`)),
   payments: (studentId: string) => unwrap<Payment[]>(api.get(`/family/students/${studentId}/payments`)),
   invoice: (id: string) => unwrap<InvoiceDetail>(api.get(`/family/invoices/${id}`)),
+};
+
+type CommentInput = { studentId: string; content: string };
+type TestInput = { name: string; date: string; maxScore?: number };
+
+/** GV-06/07/08/11: the teacher writes; the same reads exist under /admin for the Admin (read only). */
+export const learningApi = {
+  sessionComments: (sessionId: string) => unwrap<CommentSheet>(api.get(`/teacher/sessions/${sessionId}/comments`)),
+  saveSessionComments: (sessionId: string, items: CommentInput[]) =>
+    unwrap<CommentSheet>(api.put(`/teacher/sessions/${sessionId}/comments`, { items })),
+  monthly: (classId: string, month: string) =>
+    unwrap<CommentSheet>(api.get(`/teacher/classes/${classId}/monthly-comments`, { params: { month } })),
+  saveMonthly: (classId: string, month: string, items: CommentInput[]) =>
+    unwrap<CommentSheet>(api.put(`/teacher/classes/${classId}/monthly-comments`, { items }, { params: { month } })),
+  homework: (classId: string) => unwrap<Homework[]>(api.get(`/teacher/classes/${classId}/homework`)),
+  createHomework: (classId: string, body: HomeworkInput) =>
+    unwrap<Homework>(api.post(`/teacher/classes/${classId}/homework`, body)),
+  homeworkDetail: (id: string) => unwrap<HomeworkDetail>(api.get(`/teacher/homework/${id}`)),
+  updateHomework: (id: string, body: HomeworkInput) => unwrap<Homework>(api.put(`/teacher/homework/${id}`, body)),
+  deleteHomework: (id: string) => unwrap<void>(api.delete(`/teacher/homework/${id}`)),
+  markHomework: (id: string, items: HomeworkMark[]) =>
+    unwrap<HomeworkDetail>(api.put(`/teacher/homework/${id}/results`, { items })),
+  tests: (classId: string) => unwrap<ClassTest[]>(api.get(`/teacher/classes/${classId}/tests`)),
+  createTest: (classId: string, body: TestInput) => unwrap<ClassTest>(api.post(`/teacher/classes/${classId}/tests`, body)),
+  test: (id: string) => unwrap<TestDetail>(api.get(`/teacher/tests/${id}`)),
+  updateTest: (id: string, body: TestInput) => unwrap<ClassTest>(api.put(`/teacher/tests/${id}`, body)),
+  deleteTest: (id: string) => unwrap<void>(api.delete(`/teacher/tests/${id}`)),
+  saveScores: (id: string, items: { studentId: string; score: number | null }[]) =>
+    unwrap<TestDetail>(api.put(`/teacher/tests/${id}/scores`, { items })),
+  publish: (id: string) => unwrap<TestDetail>(api.post(`/teacher/tests/${id}/publish`)),
+  stats: (classId: string, month: string) =>
+    unwrap<ClassStats>(api.get(`/teacher/classes/${classId}/stats`, { params: { month } })),
+};
+
+export const adminLearningApi = {
+  sessionComments: (sessionId: string) => unwrap<CommentSheet>(api.get(`/admin/sessions/${sessionId}/comments`)),
+  monthly: (classId: string, month: string) =>
+    unwrap<CommentSheet>(api.get(`/admin/classes/${classId}/monthly-comments`, { params: { month } })),
+  homework: (classId: string) => unwrap<Homework[]>(api.get(`/admin/classes/${classId}/homework`)),
+  homeworkDetail: (id: string) => unwrap<HomeworkDetail>(api.get(`/admin/homework/${id}`)),
+  tests: (classId: string) => unwrap<ClassTest[]>(api.get(`/admin/classes/${classId}/tests`)),
+  test: (id: string) => unwrap<TestDetail>(api.get(`/admin/tests/${id}`)),
+  studentComments: (studentId: string) => unwrap<StudentComment[]>(api.get(`/admin/students/${studentId}/comments`)),
+  studentScores: (studentId: string) => unwrap<StudentScore[]>(api.get(`/admin/students/${studentId}/scores`)),
+};
+
+export const familyLearningApi = {
+  comments: (studentId: string) => unwrap<StudentComment[]>(api.get(`/family/students/${studentId}/comments`)),
+  homework: (studentId: string) => unwrap<StudentHomework[]>(api.get(`/family/students/${studentId}/homework`)),
+  scores: (studentId: string) => unwrap<StudentScore[]>(api.get(`/family/students/${studentId}/scores`)),
+  journal: (studentId: string, month: string) =>
+    unwrap<JournalEntry[]>(api.get(`/family/students/${studentId}/journal`, { params: { month } })),
 };

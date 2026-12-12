@@ -48,4 +48,8 @@ public interface SessionRepository extends JpaRepository<Session, String>, JpaSp
     boolean existsByIdAndTeacherUserId(String id, String userId);
 
     boolean existsByIdAndClazzTeacherUserId(String id, String userId);
+
+    /** GV-11: sessions a teacher actually taught (DONE) in [from, to]. */
+    long countByTeacherIdAndStatusAndDateBetween(String teacherId, com.devteria.identity_service.enums.SessionStatus status,
+                                                 LocalDate from, LocalDate to);
 }

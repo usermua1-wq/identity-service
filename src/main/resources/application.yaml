@@ -39,6 +39,18 @@ app:
     bank-account: ""
     bank-holder: ""
     transfer-note: "HP {code} {student}"  # nội dung chuyển khoản; {code} = mã phiếu, {student} = mã học sinh
+  learning:
+    comment-templates:            # GV-06: câu mẫu cho nhận xét nhanh sau buổi
+      - "Tập trung tốt"
+      - "Tích cực phát biểu"
+      - "Hiểu bài nhanh"
+      - "Cần tập trung hơn"
+      - "Cần làm bài tập đầy đủ"
+      - "Hay nói chuyện riêng"
+      - "Tiến bộ so với buổi trước"
+    low-score-percent: 50         # PH-11: điểm đã công bố dưới 50% thang điểm thì cảnh báo gia đình
+    frequent-absences: 3          # GV-11: vắng từ 3 buổi trong tháng thì vào danh sách "vắng nhiều"
+    default-max-score: 10         # GV-08: thang điểm mặc định của bài kiểm tra mới
   init:
     admin-username: admin     # tài khoản ADMIN đầu tiên, tạo khi chưa có ADMIN nào
     admin-password: admin     # bắt buộc đổi ở lần đăng nhập đầu

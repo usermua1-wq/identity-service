@@ -250,7 +250,16 @@ export type SessionType = 'REGULAR' | 'MAKEUP';
 export type SessionStatus = 'SCHEDULED' | 'DONE' | 'CANCELLED';
 export type AttendanceStatus = 'PRESENT' | 'LATE' | 'ABSENT_NOTIFIED' | 'ABSENT_UNNOTIFIED';
 export type AbsenceStatus = 'ACTIVE' | 'CANCELLED';
-export type NotificationType = 'ABSENCE_ALERT' | 'MAKEUP_SCHEDULED' | 'MAKEUP_REMOVED' | 'INVOICE_ISSUED' | 'PAYMENT_REMINDER';
+export type NotificationType =
+  | 'ABSENCE_ALERT'
+  | 'MAKEUP_SCHEDULED'
+  | 'MAKEUP_REMOVED'
+  | 'INVOICE_ISSUED'
+  | 'PAYMENT_REMINDER'
+  | 'TEST_PUBLISHED'
+  | 'SCORE_CHANGED'
+  | 'LOW_SCORE'
+  | 'HOMEWORK_MISSED';
 
 export interface Session {
   id: string;
@@ -488,4 +497,135 @@ export interface RevenueReport {
   collected: number;
   outstanding: number;
   classes: { classId: string; className: string; billed: number }[];
+}
+
+// ----- Phase 5: learning -----
+
+export type CommentType = 'SESSION' | 'MONTHLY';
+export type HomeworkStatus = 'NOT_DONE' | 'DONE' | 'LATE';
+
+export interface StudentComment {
+  id: string;
+  type: CommentType;
+  classId: string;
+  className: string;
+  sessionId?: string | null;
+  sessionDate?: string | null;
+  period?: string | null;
+  studentId: string;
+  content: string;
+  teacherName: string;
+  createdAt: string;
+  updatedAt?: string | null;
+}
+
+export interface CommentRow {
+  studentId: string;
+  code: string;
+  fullName: string;
+  commentId?: string | null;
+  content?: string | null;
+  teacherName?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface CommentSheet {
+  sessionId?: string | null;
+  classId: string;
+  className: string;
+  period?: string | null;
+  canEdit: boolean;
+  templates: string[];
+  items: CommentRow[];
+}
+
+export interface Homework {
+  id: string;
+  classId: string;
+  className: string;
+  sessionId?: string | null;
+  sessionDate?: string | null;
+  title: string;
+  description?: string | null;
+  attachment?: string | null;
+  assignedOn: string;
+  dueDate: string;
+  teacherName: string;
+  markedCount: number;
+  createdAt: string;
+}
+
+export interface HomeworkInput {
+  title: string;
+  description?: string;
+  attachment?: string;
+  dueDate: string;
+  sessionId?: string;
+}
+
+export interface HomeworkDetail {
+  homework: Homework;
+  canEdit: boolean;
+  items: { studentId: string; code: string; fullName: string; status?: HomeworkStatus | null; score?: number | null; comment?: string | null }[];
+}
+
+export interface HomeworkMark {
+  studentId: string;
+  status: HomeworkStatus;
+  score?: number | null;
+  comment?: string | null;
+}
+
+export interface ClassTest {
+  id: string;
+  classId: string;
+  className: string;
+  name: string;
+  date: string;
+  maxScore: number;
+  published: boolean;
+  publishedAt?: string | null;
+  teacherName: string;
+  scoredCount: number;
+}
+
+export interface TestDetail {
+  test: ClassTest;
+  canEdit: boolean;
+  items: { studentId: string; code: string; fullName: string; score?: number | null }[];
+}
+
+export interface StudentScore {
+  testId: string;
+  classId: string;
+  className: string;
+  testName: string;
+  date: string;
+  maxScore: number;
+  score: number;
+  published: boolean;
+}
+
+export interface StudentHomework {
+  homework: Homework;
+  status?: HomeworkStatus | null;
+  score?: number | null;
+  comment?: string | null;
+  overdue: boolean;
+}
+
+export interface JournalEntry {
+  session: Session;
+  attendance?: AttendanceStatus | null;
+  comment?: string | null;
+}
+
+export interface ClassStats {
+  classId: string;
+  className: string;
+  month: string;
+  sessionsTaught: number;
+  frequentAbsences: number;
+  tests: ClassTest[];
+  students: { studentId: string; code: string; fullName: string; scores: (number | null)[]; absences: number; absentOften: boolean }[];
 }

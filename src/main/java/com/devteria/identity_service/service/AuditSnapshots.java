@@ -146,4 +146,49 @@ public final class AuditSnapshots {
                     p.getPaidAt(), p.getReceivedBy(), p.getNote());
         }
     }
+
+    // ----- Phase 5 -----
+
+    public record CommentSnapshot(String id, com.devteria.identity_service.enums.CommentType type, String classId,
+                                  String sessionId, String studentId, String teacherId, String period, String content) {
+        public static CommentSnapshot of(Comment c) {
+            return new CommentSnapshot(c.getId(), c.getType(), c.getClazz().getId(),
+                    c.getSession() == null ? null : c.getSession().getId(), c.getStudent().getId(),
+                    c.getTeacher().getId(), c.getPeriod(), c.getContent());
+        }
+    }
+
+    public record HomeworkSnapshot(String id, String classId, String sessionId, String title, String description,
+                                   String attachment, LocalDate dueDate, String teacherId) {
+        public static HomeworkSnapshot of(Homework h) {
+            return new HomeworkSnapshot(h.getId(), h.getClazz().getId(),
+                    h.getSession() == null ? null : h.getSession().getId(), h.getTitle(), h.getDescription(),
+                    h.getAttachment(), h.getDueDate(), h.getTeacher().getId());
+        }
+    }
+
+    public record HomeworkResultSnapshot(String id, String homeworkId, String studentId,
+                                         com.devteria.identity_service.enums.HomeworkStatus status,
+                                         java.math.BigDecimal score, String comment) {
+        public static HomeworkResultSnapshot of(HomeworkResult r) {
+            return new HomeworkResultSnapshot(r.getId(), r.getHomework().getId(), r.getStudent().getId(), r.getStatus(),
+                    r.getScore(), r.getComment());
+        }
+    }
+
+    public record ClassTestSnapshot(String id, String classId, String name, LocalDate date,
+                                    java.math.BigDecimal maxScore, boolean published, String teacherId) {
+        public static ClassTestSnapshot of(ClassTest t) {
+            return new ClassTestSnapshot(t.getId(), t.getClazz().getId(), t.getName(), t.getDate(), t.getMaxScore(),
+                    t.isPublished(), t.getTeacher().getId());
+        }
+    }
+
+    public record TestScoreSnapshot(String id, String testId, String studentId, java.math.BigDecimal score,
+                                    boolean published) {
+        public static TestScoreSnapshot of(TestScore s) {
+            return new TestScoreSnapshot(s.getId(), s.getTest().getId(), s.getStudent().getId(), s.getScore(),
+                    s.getTest().isPublished());
+        }
+    }
 }

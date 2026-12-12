@@ -53,6 +53,11 @@ public class AuditService {
     public static final String FEE_PLANS_TABLE = "fee_plans";
     public static final String INVOICES_TABLE = "invoices";
     public static final String PAYMENTS_TABLE = "payments";
+    public static final String COMMENTS_TABLE = "comments";
+    public static final String HOMEWORK_TABLE = "homework";
+    public static final String HOMEWORK_RESULTS_TABLE = "homework_results";
+    public static final String CLASS_TESTS_TABLE = "class_tests";
+    public static final String TEST_SCORES_TABLE = "test_scores";
 
     AuditLogRepository auditLogRepository;
     UserRepository userRepository;

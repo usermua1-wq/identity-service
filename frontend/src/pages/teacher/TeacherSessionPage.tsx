@@ -8,6 +8,8 @@ import { AttendanceSheet, CloseSessionForm } from '../../components/AttendanceSh
 import { SessionTags } from '../../components/SessionTags';
 import { useAsync } from '../../hooks/useAsync';
 import { formatSessionTime } from '../labels';
+import { learningApi } from '../../api/endpoints';
+import { CommentSheetEditor } from '../../components/CommentSheetEditor';
 
 /** GV-04 / GV-05: attendance for one session, made for a phone. */
 export function TeacherSessionPage() {
@@ -47,6 +49,21 @@ export function TeacherSessionPage() {
         lockedReason={lockedReason}
       />
       <CloseSessionForm detail={detail} close={(content) => teacherPortalApi.close(sessionId, content)} onClosed={reload} />
+      <SessionComments sessionId={sessionId} />
     </Space>
+  );
+}
+
+/** GV-06: quick comments after the session, by whoever taught it. */
+function SessionComments({ sessionId }: { sessionId: string }) {
+  const { data, reload } = useAsync(() => learningApi.sessionComments(sessionId), [sessionId]);
+  return (
+    <CommentSheetEditor
+      title="Nhận xét sau buổi"
+      sheet={data}
+      save={(items) => learningApi.saveSessionComments(sessionId, items)}
+      onSaved={() => void reload()}
+      readOnlyReason="Nhận xét mở khi buổi học bắt đầu, và chỉ giáo viên dạy buổi này (kể cả dạy thay) được viết."
+    />
   );
 }

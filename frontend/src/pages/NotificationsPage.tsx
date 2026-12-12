@@ -1,3 +1,4 @@
+import type { AppNotification } from '../api/types';
 import { Button, Card, Empty, List, Pagination, Space, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { useState } from 'react';
@@ -37,9 +38,10 @@ export function NotificationsPage() {
                   await notificationsApi.markRead(n.id).catch(() => undefined);
                   await reload();
                 }
-                if (n.invoiceId && user?.role === 'FAMILY') navigate('/family/fees');
+                const target = user?.role === 'FAMILY' ? familyTarget(n) : undefined;
+                if (target) navigate(target);
               }}
-              style={{ cursor: n.readAt && !n.invoiceId ? 'default' : 'pointer', background: n.readAt ? undefined : '#e6f4ff', padding: 12 }}
+              style={{ cursor: n.readAt && !(user?.role === 'FAMILY' && familyTarget(n)) ? 'default' : 'pointer', background: n.readAt ? undefined : '#e6f4ff', padding: 12 }}
             >
               <Space orientation="vertical" size={2} style={{ width: '100%' }}>
                 <Space wrap>
@@ -68,4 +70,12 @@ export function NotificationsPage() {
       )}
     </Card>
   );
+}
+
+/** Where a family goes when it taps a notification. */
+function familyTarget(n: AppNotification): string | undefined {
+  if (n.invoiceId) return '/family/fees';
+  if (n.type === 'TEST_PUBLISHED' || n.type === 'SCORE_CHANGED' || n.type === 'LOW_SCORE') return '/family/learning?tab=scores';
+  if (n.type === 'HOMEWORK_MISSED') return '/family/homework';
+  return undefined;
 }

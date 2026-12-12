@@ -29,6 +29,8 @@ const MENUS: Record<Role, { key: string; label: string }[]> = {
   FAMILY: [
     { key: '/family/schedule', label: 'Lịch học & báo nghỉ' },
     { key: '/family/attendance', label: 'Điểm danh' },
+    { key: '/family/learning', label: 'Kết quả học tập' },
+    { key: '/family/homework', label: 'Bài tập' },
     { key: '/family/fees', label: 'Học phí' },
     { key: '/family', label: 'Lớp đang học' },
   ],

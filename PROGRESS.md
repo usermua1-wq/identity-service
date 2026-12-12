@@ -10,16 +10,16 @@
 | 2. Lớp học, học sinh | ✅ Xong phần code (2026-12-12), nhánh `phase-2` (tách từ `phase-1`) | Đạt 6/6 tiêu chí nghiệm thu; 123 test backend + 7 test frontend. **Chưa xem giao diện trên trình duyệt** |
 | 3. Buổi học | ✅ Xong phần code (2026-12-12), nhánh `phase-3` (tách từ `phase-2`) | Đạt 6/7 tiêu chí tự động; tiêu chí "điểm danh 20 học sinh dưới 1 phút" cần thử tay trên điện thoại. 183 test backend + 9 test frontend. **Chưa xem giao diện trên trình duyệt** |
 | 4. Học phí | ✅ Xong phần code (2026-12-12), nhánh `phase-4` (tách từ `develop`) | Đạt 7/7 tiêu chí nghiệm thu; 199 test backend + 11 test frontend. **Chưa xem giao diện trên trình duyệt** |
-| 5. Học tập | ⏭️ Việc tiếp theo | Chưa bắt đầu |
-| 6. Hoàn thiện | Chưa bắt đầu | |
+| 5. Học tập | ✅ Xong phần code (2026-12-12), nhánh `phase-5` (tách từ `develop`) | Đạt 5/5 tiêu chí nghiệm thu; 209 test backend + 14 test frontend. **Chưa xem giao diện trên trình duyệt** |
+| 6. Hoàn thiện | ⏭️ Việc tiếp theo | Chưa bắt đầu |
 
 ## Việc tiếp theo
 
-1. Xem giao diện giai đoạn 2, 3 và 4 trên trình duyệt (giai đoạn 4: thêm mức phí cho lớp, lập và phát hành phiếu, thu tiền, in biên lai, công nợ, trang Học phí của gia đình), nhất là màn điểm danh trên điện thoại (bấm thử 20 học sinh, đo thời gian).
-2. Đã merge (fast-forward) giai đoạn 1–3 vào `develop` và push `develop`, `phase-3` lên remote `identity` (2026-12-12). Nhánh `phase-1`, `phase-2` chỉ có ở máy. Các giai đoạn sau tách nhánh từ `develop`.
-3. Xem lại các quyết định "tôi tự quyết" của giai đoạn 3 và 4 ở dưới.
-4. Đã merge (fast-forward) giai đoạn 4 vào `develop` và push `develop`, `phase-4` lên remote `identity` (2026-12-12).
-5. Giai đoạn 5: đọc `spec/phase-5-*.md`, lập kế hoạch và đợi người dùng đồng ý.
+1. Xem giao diện giai đoạn 2–5 trên trình duyệt (giai đoạn 5: giáo viên giao bài, nhập điểm cả lớp, công bố, nhận xét sau buổi trên điện thoại; gia đình xem biểu đồ tiến bộ), nhất là màn điểm danh trên điện thoại (bấm thử 20 học sinh, đo thời gian).
+2. Đã merge (fast-forward) giai đoạn 1–4 vào `develop` và push `develop`, `phase-3`, `phase-4` lên remote `identity` (2026-12-12). Nhánh `phase-1`, `phase-2` chỉ có ở máy. Các giai đoạn sau tách nhánh từ `develop`.
+3. Xem lại các quyết định "tôi tự quyết" của giai đoạn 3, 4 và 5 ở dưới.
+4. Giai đoạn 5 mới commit trên nhánh `phase-5` ở máy, chưa push hay merge vào `develop`.
+5. Giai đoạn 6: đọc `spec/phase-6-hoan-thien.md`, lập kế hoạch và đợi người dùng đồng ý.
 
 ## Quyết định đã chốt (spec chưa nói rõ)
 
@@ -103,6 +103,26 @@
 - **Doanh thu tháng:** học phí đã phát hành của tháng (sau giảm giá, gồm cả phần điều chỉnh của tháng đó) và tiền thực thu trong tháng.
 - Thông tin chuyển khoản lấy từ `app.fees.bank-*`; nội dung chuyển khoản là `HP {mã phiếu} {mã học sinh}`.
 
+### Giai đoạn 5 (người dùng chốt ngày 2026-12-12)
+
+- **Tệp bài tập** chỉ là **đường link** (Google Drive…), không tải tệp lên server.
+- **Cảnh báo điểm thấp:** điểm đã công bố dưới **50% thang điểm** (`app.learning.low-score-percent`). Gửi lúc công bố, hoặc khi sửa điểm đã công bố xuống dưới ngưỡng.
+- **Cảnh báo bài tập:** chỉ khi giáo viên **đánh dấu "Chưa làm"** từ ngày hết hạn trở đi; học sinh chưa được chấm thì không báo. Mỗi bài, mỗi học sinh báo một lần.
+- **Câu nhận xét mẫu** cố định trong cấu hình (`app.learning.comment-templates`), không sửa trên giao diện.
+
+### Giai đoạn 5 (tôi tự quyết khi viết code, chưa hỏi người dùng; hãy xem lại)
+
+- **Nhận xét** có thêm cột `class_id` (spec không có) để nhận xét tháng tách theo lớp: học sinh học hai lớp nhận hai nhận xét tháng. Một học sinh có tối đa một nhận xét cho mỗi buổi và một nhận xét tháng cho mỗi lớp; để trống nội dung rồi lưu là xóa. Nhận xét hiện cho gia đình ngay khi lưu.
+- **Ai viết:** nhận xét sau buổi do người dạy buổi đó (kể cả dạy thay), chỉ sau giờ bắt đầu buổi và buổi không bị hủy; giáo viên của lớp vẫn xem được. Bài tập, bài kiểm tra, nhận xét tháng chỉ do giáo viên của lớp. Admin chỉ xem.
+- **Học sinh trên danh sách:** bài kiểm tra theo ai có mặt trong lớp vào ngày kiểm tra; bài tập theo ngày giao; nhận xét tháng theo ai học trong tháng. Ai đã có dữ liệu thì luôn còn trên danh sách (kể cả đã nghỉ lớp).
+- **Điểm:** lưu và nhập tối đa 1 chữ số thập phân (7,25 bị từ chối, mã 1078), từ 0 đến thang điểm. Thang điểm từ trên 0 đến 1000; không hạ thang điểm xuống dưới điểm đã nhập. Điểm bài tập (không bắt buộc) dùng thang 10.
+- **Công bố** là một chiều (không bỏ công bố). Công bố gửi thông báo "Có điểm kiểm tra" cho từng gia đình có điểm (hoặc "Điểm thấp" nếu dưới ngưỡng). Sau công bố, mọi thay đổi (sửa, thêm, xóa điểm) ghi nhật ký và báo "Điểm đã được sửa". Điểm nháp cũng được ghi nhật ký nhưng không báo ai.
+- **Xóa:** chỉ xóa được bài kiểm tra chưa công bố, và bài tập chưa đánh dấu cho học sinh nào.
+- **Biểu đồ tiến bộ:** mỗi lớp một đường, quy điểm về thang 10, xếp theo ngày kiểm tra (cùng ngày thì theo thứ tự tạo). Tự vẽ SVG, không thêm thư viện.
+- **Thống kê giáo viên:** điểm mọi bài của lớp (cả nháp, có đánh dấu), số buổi vắng trong tháng (vắng có báo và không báo), "vắng nhiều" khi từ 3 buổi (`app.learning.frequent-absences`), số buổi đã dạy trong tháng (DONE, mọi lớp, kể cả dạy thay).
+- **Nhật ký buổi học** của gia đình: các buổi trong tháng đã bắt đầu và không bị hủy, kèm nội dung buổi, điểm danh và nhận xét.
+- Hạn nộp bài tập không được trước ngày giao (mã 1036).
+
 ## Giai đoạn 2: đã làm gì
 
 - **Backend:** entity `Subject`, `Level`, `Room`, `Teacher`, `Student`, `AccountStudent`, `Clazz` (bảng `classes`), `ClassSchedule`, `Enrollment`. Service `CatalogService`, `TeacherService`, `StudentService`, `ClassService`, `EnrollmentService`, `TeacherPortalService`, `FamilyPortalService`. Logic BR-03 và BR-04 nằm ở `ScheduleRules` và `Schedules`. `DefaultDataScopeService` đã tra cứu thật theo vai trò. Snapshot cho nhật ký nằm ở `AuditSnapshots`. Mã lỗi mới từ 1021 đến 1050.
@@ -175,6 +195,25 @@
   6. ✅ Giáo viên nhận 403 ở mọi API học phí; gia đình chỉ thấy phiếu đã phát hành của con mình, phiếu của học sinh khác (hay mã không tồn tại) trả 403.
   7. ✅ Công thức giảm giá, tỉ lệ, nợ cũ (cả nợ âm), làm tròn đến 1.000 đ.
 - **Chạy thử trên MySQL:** khởi động điền `billableFrom` cho 2 ghi danh cũ; lập phiếu tháng 01/2027 báo đúng lớp chưa có mức phí.
+
+## Giai đoạn 5: đã làm gì
+
+- **Backend:** entity `Comment` (bảng `comments`), `Homework`, `HomeworkResult`, `ClassTest` (bảng `class_tests`, là "Test" của spec), `TestScore`. `LearningAccess` (quyền và danh sách học sinh), `CommentService`, `HomeworkService`, `ClassTestService`, `LearningStatsService`, `FamilyLearningService`. Cấu hình ở `app.learning.*`. Mã lỗi mới từ 1076 đến 1085. Thông báo mới: `TEST_PUBLISHED`, `SCORE_CHANGED`, `LOW_SCORE`, `HOMEWORK_MISSED`.
+- **API:**
+  - Giáo viên: `/teacher/sessions/{id}/comments`, `/teacher/classes/{id}/monthly-comments?month=`, `/teacher/classes/{id}/homework|tests|stats`, `/teacher/homework/{id}` (kèm `/results`), `/teacher/tests/{id}` (kèm `/scores`, `/publish`)
+  - Admin (chỉ GET): `/admin/sessions/{id}/comments`, `/admin/classes/{id}/monthly-comments|homework|tests`, `/admin/homework/{id}`, `/admin/tests/{id}`, `/admin/students/{id}/comments|scores`
+  - Gia đình: `/family/students/{id}/comments|homework|scores|journal?month=`
+- **Frontend:**
+  - Giáo viên: nhận xét sau buổi ngay trong màn điểm danh (bấm câu mẫu rồi ghi thêm); trang lớp có các tab Học sinh, Bài tập, Kiểm tra, Nhận xét tháng, Thống kê; màn chấm bài tập và màn nhập điểm cả lớp (lưu nháp, công bố).
+  - Gia đình: trang Kết quả học tập (Điểm & tiến bộ có biểu đồ theo lớp, Nhận xét, Nhật ký buổi học) và trang Bài tập. Bấm thông báo điểm hay bài tập thì mở đúng trang.
+  - Admin: thẻ "Học tập (chỉ xem)" ở chi tiết lớp và chi tiết học sinh; nhận xét sau buổi ở chi tiết buổi.
+- **Kết quả các tiêu chí nghiệm thu** (`Phase5AcceptanceTest`, `progress.test.ts`):
+  1. ✅ Điểm nháp không có ở tài khoản gia đình (không điểm, không thông báo); sau khi công bố thì có, kèm thông báo, và cảnh báo điểm thấp cho học sinh dưới 50%.
+  2. ✅ Gia đình học sinh A nhận 403 khi đọc điểm, nhận xét, bài tập, nhật ký của học sinh B; chỉ thấy dữ liệu của con mình. Học sinh đã nghỉ lớp vẫn xem được điểm và nhận xét cũ.
+  3. ✅ Giáo viên không tạo được bài tập, bài kiểm tra, nhận xét tháng cho lớp mình không dạy (403), không nhập điểm, công bố hay chấm bài của lớp khác. Giáo viên dạy thay ghi được nhận xét cho buổi mình dạy, còn giáo viên của lớp thì không ghi cho buổi đó.
+  4. ✅ Sửa điểm đã công bố tạo dòng nhật ký (giá trị cũ, giá trị mới, người sửa) và thông báo "Điểm đã được sửa" cho gia đình học sinh đó; sửa xuống dưới ngưỡng thì có thêm cảnh báo; sửa điểm nháp không báo ai.
+  5. ✅ API trả điểm theo thứ tự ngày kiểm tra dù nhập không theo thứ tự; hàm dựng biểu đồ (`progressSeries`) cũng xếp theo ngày (test frontend).
+- **Chạy thử trên MySQL:** khởi động tạo các bảng mới; API học tập của lớp mẫu trả về đúng (chưa có dữ liệu).
 
 ## Chạy thử demo
 

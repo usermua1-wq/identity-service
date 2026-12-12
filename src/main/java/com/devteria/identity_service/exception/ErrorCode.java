@@ -87,6 +87,16 @@ public enum ErrorCode {
     PAYMENT_NOT_FOUND(1073, "Payment not found", HttpStatus.NOT_FOUND),
     PERIOD_INVALID(1074, "The month must be written as yyyy-MM", HttpStatus.BAD_REQUEST),
     AMOUNT_INVALID(1075, "The amount must not be zero", HttpStatus.BAD_REQUEST),
+    HOMEWORK_NOT_FOUND(1076, "Homework not found", HttpStatus.NOT_FOUND),
+    TEST_NOT_FOUND(1077, "Test not found", HttpStatus.NOT_FOUND),
+    SCORE_INVALID(1078, "A score must be between 0 and the max score, with at most one decimal", HttpStatus.BAD_REQUEST),
+    MAX_SCORE_INVALID(1079, "The max score must be above 0 and at most 1000, with at most one decimal", HttpStatus.BAD_REQUEST),
+    STUDENT_NOT_IN_CLASS(1080, "The student isn't in this class", HttpStatus.BAD_REQUEST),
+    TEST_PUBLISHED(1081, "A published test can't be deleted", HttpStatus.BAD_REQUEST),
+    HOMEWORK_HAS_RESULTS(1082, "Homework that has been marked can't be deleted", HttpStatus.BAD_REQUEST),
+    COMMENT_NOT_FOUND(1083, "Comment not found", HttpStatus.NOT_FOUND),
+    MAX_SCORE_TOO_LOW(1084, "The max score is lower than a score already entered", HttpStatus.BAD_REQUEST),
+    LINK_INVALID(1085, "The link must start with http:// or https://", HttpStatus.BAD_REQUEST),
     ;
     private final int code;
     private final String message;

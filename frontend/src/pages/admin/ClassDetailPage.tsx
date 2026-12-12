@@ -11,6 +11,7 @@ import { EnrollModal } from './EnrollModal';
 import { EnrollmentActions } from './EnrollmentActions';
 import { MakeupSessionModal } from './MakeupSessionModal';
 import { FeePlansCard } from './FeePlansCard';
+import { ClassLearningCard } from '../learning/AdminLearning';
 
 /** AD-05 / AD-08: a class, its students, enrolling, closing. */
 export function ClassDetailPage() {
@@ -141,6 +142,7 @@ export function ClassDetailPage() {
         }}
       />
       <FeePlansCard classId={clazz.id} editable={!closed} />
+      <ClassLearningCard classId={clazz.id} />
       {addingMakeup && <MakeupSessionModal clazz={clazz} onClose={() => setAddingMakeup(false)} />}
     </Space>
   );

@@ -11,6 +11,7 @@ import { ENROLLMENT_STATUS, STUDENT_STATUS, formatDate } from '../labels';
 import { EnrollModal } from './EnrollModal';
 import { EnrollmentActions } from './EnrollmentActions';
 import { StudentModal } from './StudentModal';
+import { StudentLearningCard } from '../learning/AdminLearning';
 
 /** AD-07 / AD-08 / AD-02: a student's profile, enrollments (with history) and family accounts. */
 export function StudentDetailPage() {
@@ -76,6 +77,7 @@ export function StudentDetailPage() {
         <Table rowKey="id" size="middle" loading={loading} columns={columns} dataSource={enrollments} pagination={false} scroll={{ x: true }} />
       </Card>
       <FamilyAccounts student={student} />
+      <StudentLearningCard studentId={student.id} />
       <StudentModal
         student={editing ? student : undefined}
         onClose={() => setEditing(false)}

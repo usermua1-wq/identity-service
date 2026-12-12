@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router-dom';
 import { catalogApi, sessionsApi, teachersApi } from '../../api/endpoints';
 import type { SessionDetail } from '../../api/types';
 import { AttendanceSheet, CloseSessionForm } from '../../components/AttendanceSheet';
+import { SessionCommentsCard } from '../learning/AdminLearning';
 import { SessionTags } from '../../components/SessionTags';
 import { useAsync, useRunner } from '../../hooks/useAsync';
 import { ISO_DATE, formatSessionTime } from '../labels';
@@ -116,6 +117,7 @@ export function SessionDetailPage() {
         />
       </Card>
       <CloseSessionForm detail={detail} close={(content) => sessionsApi.close(sessionId, content)} onClosed={reload} />
+      <SessionCommentsCard sessionId={sessionId} />
       <Modal
         open={!!action}
         title={action === 'move' ? 'Dời buổi học' : 'Giáo viên dạy thay'}

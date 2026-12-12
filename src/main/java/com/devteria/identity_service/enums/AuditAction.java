@@ -24,5 +24,7 @@ public enum AuditAction {
     ISSUE,
     VOID,
     /** Payment reminders sent to families (phase 4). */
-    REMIND
+    REMIND,
+    /** Test scores are shown to families (phase 5). */
+    PUBLISH
 }

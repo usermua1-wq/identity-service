@@ -6,6 +6,7 @@ import type {
   EnrollmentStatus,
   FeeType,
   InvoiceLineKind,
+  HomeworkStatus,
   InvoiceStatus,
   PaymentMethod,
   NotificationType,
@@ -105,6 +106,10 @@ export const NOTIFICATION_TYPE: Record<NotificationType, { label: string; color:
   MAKEUP_REMOVED: { label: 'Hủy học bù', color: 'default' },
   INVOICE_ISSUED: { label: 'Phiếu thu', color: 'blue' },
   PAYMENT_REMINDER: { label: 'Nhắc học phí', color: 'orange' },
+  TEST_PUBLISHED: { label: 'Điểm kiểm tra', color: 'blue' },
+  SCORE_CHANGED: { label: 'Sửa điểm', color: 'gold' },
+  LOW_SCORE: { label: 'Điểm thấp', color: 'red' },
+  HOMEWORK_MISSED: { label: 'Chưa làm bài', color: 'orange' },
 };
 
 /** "T2 14/12 · 18:00–19:30" */
@@ -166,3 +171,20 @@ export const LINE_KIND: Record<InvoiceLineKind, string> = {
   ADJUSTMENT: 'Điều chỉnh tháng trước',
   MANUAL: 'Điều chỉnh',
 };
+
+export const HOMEWORK_STATUS: Record<HomeworkStatus, { label: string; color: string }> = {
+  DONE: { label: 'Đã làm', color: 'green' },
+  LATE: { label: 'Nộp muộn', color: 'gold' },
+  NOT_DONE: { label: 'Chưa làm', color: 'red' },
+};
+
+/** Scores are shown with one decimal, Vietnamese style: 7.5 → "7,5". */
+export function formatScore(score?: number | null): string {
+  if (score == null) return '—';
+  return score.toFixed(1).replace('.', ',');
+}
+
+/** "7,5/10" */
+export function formatScoreOf(score: number | null | undefined, max: number): string {
+  return `${formatScore(score)}/${String(max).replace('.', ',')}`;
+}

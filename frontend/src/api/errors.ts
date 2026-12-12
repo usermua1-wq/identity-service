@@ -85,6 +85,16 @@ const MESSAGES: Record<number, string> = {
   1073: 'Không tìm thấy khoản thanh toán.',
   1074: 'Tháng không hợp lệ.',
   1075: 'Số tiền không hợp lệ.',
+  1076: 'Không tìm thấy bài tập.',
+  1077: 'Không tìm thấy bài kiểm tra.',
+  1078: 'Điểm phải từ 0 đến điểm tối đa, nhiều nhất 1 chữ số thập phân.',
+  1079: 'Thang điểm phải lớn hơn 0, tối đa 1000, nhiều nhất 1 chữ số thập phân.',
+  1080: 'Học sinh không thuộc lớp này.',
+  1081: 'Bài kiểm tra đã công bố thì không xóa được.',
+  1082: 'Bài tập đã đánh dấu cho học sinh thì không xóa được.',
+  1083: 'Không tìm thấy nhận xét.',
+  1084: 'Thang điểm thấp hơn điểm đã nhập.',
+  1085: 'Đường link phải bắt đầu bằng http:// hoặc https://.',
 };
 
 /** BR-03 / BR-04 clashes, a full class, a missing replacement teacher. */

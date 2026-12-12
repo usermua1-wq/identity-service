@@ -23,6 +23,10 @@ import { InvoiceDetailPage } from './pages/admin/InvoiceDetailPage';
 import { InvoicesPage } from './pages/admin/InvoicesPage';
 import { ReceiptPage } from './pages/admin/ReceiptPage';
 import { FamilyFeesPage } from './pages/family/FamilyFeesPage';
+import { FamilyHomeworkPage } from './pages/family/FamilyHomeworkPage';
+import { FamilyLearningPage } from './pages/family/FamilyLearningPage';
+import { HomeworkDetailView } from './pages/learning/HomeworkDetailView';
+import { TestDetailView } from './pages/learning/TestDetailView';
 import { ReportsPage } from './pages/admin/ReportsPage';
 import { SessionDetailPage } from './pages/admin/SessionDetailPage';
 import { SessionsPage } from './pages/admin/SessionsPage';
@@ -77,6 +81,12 @@ export function App() {
         <Route path="/admin/receipts/:paymentId" element={only(['ADMIN'], <ReceiptPage />)} />
         <Route path="/admin/debts" element={only(['ADMIN'], <DebtsPage />)} />
         <Route path="/family/fees" element={only(['FAMILY'], <FamilyFeesPage />)} />
+        <Route path="/family/learning" element={only(['FAMILY'], <FamilyLearningPage />)} />
+        <Route path="/family/homework" element={only(['FAMILY'], <FamilyHomeworkPage />)} />
+        <Route path="/teacher/homework/:homeworkId" element={only(['TEACHER'], <HomeworkDetailView mode="teacher" />)} />
+        <Route path="/teacher/tests/:testId" element={only(['TEACHER'], <TestDetailView mode="teacher" />)} />
+        <Route path="/admin/homework/:homeworkId" element={only(['ADMIN'], <HomeworkDetailView mode="admin" />)} />
+        <Route path="/admin/tests/:testId" element={only(['ADMIN'], <TestDetailView mode="admin" />)} />
         <Route path="/teacher" element={only(['TEACHER'], <TeacherSchedulePage />)} />
         <Route path="/teacher/sessions/:sessionId" element={only(['TEACHER'], <TeacherSessionPage />)} />
         <Route path="/teacher/classes" element={only(['TEACHER'], <MyClassesPage />)} />
