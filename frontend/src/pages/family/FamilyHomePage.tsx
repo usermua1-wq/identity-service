@@ -1,41 +1,22 @@
-import { Card, Col, Empty, Row, Segmented, Space, Tag, Typography } from 'antd';
-import { useEffect, useState } from 'react';
+import { Card, Col, Empty, Row, Space, Tag, Typography } from 'antd';
 import { familyApi } from '../../api/endpoints';
 import { useAsync } from '../../hooks/useAsync';
 import { ENROLLMENT_STATUS, formatDate, formatSchedule } from '../labels';
+import { useChild } from './useChild';
 
 /** PH-01 / PH-03: pick a child (when there are several), see the classes they're in. */
 export function FamilyHomePage() {
-  const { data: students, loading } = useAsync(familyApi.students, []);
-  const [studentId, setStudentId] = useState<string>();
-  useEffect(() => {
-    if (!studentId && students && students.length > 0) setStudentId(students[0].id);
-  }, [students, studentId]);
+  const { studentId, student, picker, empty } = useChild();
   const { data: classes, loading: loadingClasses } = useAsync(
     async () => (studentId ? familyApi.classes(studentId) : []),
     [studentId],
   );
-  const student = students?.find((s) => s.id === studentId);
 
-  if (loading) return <Card loading />;
-  if (!students || students.length === 0) {
-    return (
-      <Card>
-        <Empty description="Tài khoản chưa được gắn với học sinh nào. Vui lòng liên hệ trung tâm." />
-      </Card>
-    );
-  }
+  if (empty) return empty;
 
   return (
     <Space orientation="vertical" size={16} style={{ width: '100%' }}>
-      {students.length > 1 && (
-        <Segmented
-          block
-          value={studentId}
-          onChange={(value) => setStudentId(value as string)}
-          options={students.map((s) => ({ value: s.id, label: s.fullName }))}
-        />
-      )}
+      {picker}
       {student && (
         <Card size="small">
           <Typography.Title level={5} style={{ margin: 0 }}>

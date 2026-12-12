@@ -17,6 +17,15 @@ import { FamilyHomePage } from './pages/family/FamilyHomePage';
 import { ClassStudentsPage } from './pages/teacher/ClassStudentsPage';
 import { MyClassesPage } from './pages/teacher/MyClassesPage';
 import { UsersPage } from './pages/admin/UsersPage';
+import { AbsencesPage } from './pages/admin/AbsencesPage';
+import { ReportsPage } from './pages/admin/ReportsPage';
+import { SessionDetailPage } from './pages/admin/SessionDetailPage';
+import { SessionsPage } from './pages/admin/SessionsPage';
+import { FamilyAttendancePage } from './pages/family/FamilyAttendancePage';
+import { FamilySchedulePage } from './pages/family/FamilySchedulePage';
+import { TeacherSchedulePage } from './pages/teacher/TeacherSchedulePage';
+import { TeacherSessionPage } from './pages/teacher/TeacherSessionPage';
+import { NotificationsPage } from './pages/NotificationsPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { HomePlaceholder } from './pages/HomePlaceholder';
 import { LoginPage } from './pages/LoginPage';
@@ -53,9 +62,18 @@ export function App() {
         <Route path="/admin/classes" element={only(['ADMIN'], <ClassesPage />)} />
         <Route path="/admin/classes/:classId" element={only(['ADMIN'], <ClassDetailPage />)} />
         <Route path="/admin/timetable" element={only(['ADMIN'], <TimetablePage />)} />
-        <Route path="/teacher" element={only(['TEACHER'], <MyClassesPage />)} />
+        <Route path="/notifications" element={<NotificationsPage />} />
+        <Route path="/admin/sessions" element={only(['ADMIN'], <SessionsPage />)} />
+        <Route path="/admin/sessions/:sessionId" element={only(['ADMIN'], <SessionDetailPage />)} />
+        <Route path="/admin/absences" element={only(['ADMIN'], <AbsencesPage />)} />
+        <Route path="/admin/reports" element={only(['ADMIN'], <ReportsPage />)} />
+        <Route path="/teacher" element={only(['TEACHER'], <TeacherSchedulePage />)} />
+        <Route path="/teacher/sessions/:sessionId" element={only(['TEACHER'], <TeacherSessionPage />)} />
+        <Route path="/teacher/classes" element={only(['TEACHER'], <MyClassesPage />)} />
         <Route path="/teacher/classes/:classId" element={only(['TEACHER'], <ClassStudentsPage />)} />
         <Route path="/family" element={only(['FAMILY'], <FamilyHomePage />)} />
+        <Route path="/family/schedule" element={only(['FAMILY'], <FamilySchedulePage />)} />
+        <Route path="/family/attendance" element={only(['FAMILY'], <FamilyAttendancePage />)} />
       </Route>
       <Route path="*" element={<RootRedirect />} />
     </Routes>

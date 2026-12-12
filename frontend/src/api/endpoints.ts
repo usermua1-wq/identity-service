@@ -12,7 +12,19 @@ import type {
   Page,
   Role,
   Room,
+  AbsenceStatus,
+  Absence,
+  AppNotification,
+  AttendanceItem,
+  AttendanceReport,
+  MakeupSessionInput,
+  RescheduleInput,
   ScheduleEntry,
+  Session,
+  SessionDetail,
+  StudentAttendance,
+  StudentSession,
+  TeachingReport,
   Student,
   StudentClass,
   StudentInput,
@@ -170,9 +182,65 @@ export const teacherPortalApi = {
   classes: () => unwrap<ClassInfo[]>(api.get('/teacher/classes')),
   getClass: (id: string) => unwrap<ClassInfo>(api.get(`/teacher/classes/${id}`)),
   students: (id: string) => unwrap<ClassStudent[]>(api.get(`/teacher/classes/${id}/students`)),
+  sessions: (from: string, to: string) => unwrap<Session[]>(api.get('/teacher/sessions', { params: { from, to } })),
+  session: (id: string) => unwrap<SessionDetail>(api.get(`/teacher/sessions/${id}`)),
+  mark: (id: string, items: AttendanceItem[]) =>
+    unwrap<SessionDetail>(api.put(`/teacher/sessions/${id}/attendance`, { items })),
+  close: (id: string, content: string) => unwrap<Session>(api.post(`/teacher/sessions/${id}/close`, { content })),
 };
 
 export const familyApi = {
   students: () => unwrap<StudentProfile[]>(api.get('/family/students')),
   classes: (studentId: string) => unwrap<StudentClass[]>(api.get(`/family/students/${studentId}/classes`)),
+};
+
+export const familySessionsApi = {
+  sessions: (studentId: string, from: string, to: string) =>
+    unwrap<StudentSession[]>(api.get(`/family/students/${studentId}/sessions`, { params: { from, to } })),
+  attendance: (studentId: string, month: string) =>
+    unwrap<StudentAttendance>(api.get(`/family/students/${studentId}/attendance`, { params: { month } })),
+  absences: (studentId: string) => unwrap<Absence[]>(api.get(`/family/students/${studentId}/absences`)),
+  report: (studentId: string, sessionIds: string[], reason?: string) =>
+    unwrap<Absence[]>(api.post(`/family/students/${studentId}/absences`, { sessionIds, reason })),
+  cancel: (absenceId: string) => unwrap<Absence>(api.post(`/family/absences/${absenceId}/cancel`)),
+};
+
+export const sessionsApi = {
+  list: (params: { from: string; to: string; classId?: string; teacherId?: string; roomId?: string }) =>
+    unwrap<Session[]>(api.get('/admin/sessions', { params })),
+  get: (id: string) => unwrap<SessionDetail>(api.get(`/admin/sessions/${id}`)),
+  generate: (from: string, to: string, classId?: string) =>
+    unwrap<{ created: number }>(api.post('/admin/sessions/generate', { from, to, classId })),
+  cancel: (id: string, reason?: string) => unwrap<Session>(api.post(`/admin/sessions/${id}/cancel`, { reason })),
+  reschedule: (id: string, input: RescheduleInput) =>
+    unwrap<Session>(api.post(`/admin/sessions/${id}/reschedule`, input)),
+  substitute: (id: string, teacherId: string) =>
+    unwrap<Session>(api.post(`/admin/sessions/${id}/substitute`, { teacherId })),
+  mark: (id: string, items: AttendanceItem[]) =>
+    unwrap<SessionDetail>(api.put(`/admin/sessions/${id}/attendance`, { items })),
+  close: (id: string, content: string) => unwrap<Session>(api.post(`/admin/sessions/${id}/close`, { content })),
+  createMakeup: (classId: string, input: MakeupSessionInput) =>
+    unwrap<Session>(api.post(`/admin/classes/${classId}/sessions`, input)),
+};
+
+export const absencesApi = {
+  search: (params: { status?: AbsenceStatus; hasMakeup?: boolean; classId?: string; from?: string; to?: string; page?: number; size?: number }) =>
+    unwrap<Page<Absence>>(api.get('/admin/absence-notices', { params })),
+  makeupOptions: (id: string) => unwrap<Session[]>(api.get(`/admin/absence-notices/${id}/makeup-options`)),
+  assignMakeup: (id: string, sessionId: string) =>
+    unwrap<Absence>(api.put(`/admin/absence-notices/${id}/makeup`, { sessionId })),
+  removeMakeup: (id: string) => unwrap<Absence>(api.delete(`/admin/absence-notices/${id}/makeup`)),
+};
+
+export const reportsApi = {
+  attendance: (from: string, to: string, classId?: string) =>
+    unwrap<AttendanceReport>(api.get('/admin/reports/attendance', { params: { from, to, classId } })),
+  teaching: (month: string) => unwrap<TeachingReport>(api.get('/admin/reports/teaching', { params: { month } })),
+};
+
+export const notificationsApi = {
+  list: (page = 0, size = 20) => unwrap<Page<AppNotification>>(api.get('/me/notifications', { params: { page, size } })),
+  unreadCount: () => unwrap<{ unread: number }>(api.get('/me/notifications/unread-count')),
+  markRead: (id: number) => unwrap<AppNotification>(api.post(`/me/notifications/${id}/read`)),
+  markAllRead: () => unwrap<void>(api.post('/me/notifications/read-all')),
 };

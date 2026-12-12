@@ -17,5 +17,7 @@ public enum AuditAction {
     ACTIVATE,
     /** A FAMILY account is linked to or unlinked from a student (AD-02). */
     LINK,
-    UNLINK
+    UNLINK,
+    /** A session is cancelled, or an absence notice is withdrawn (phase 3). */
+    CANCEL
 }

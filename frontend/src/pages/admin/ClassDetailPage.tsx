@@ -9,6 +9,7 @@ import { CLASS_STATUS, ENROLLMENT_STATUS, formatDate, formatSchedule } from '../
 import { ClassModal } from './ClassModal';
 import { EnrollModal } from './EnrollModal';
 import { EnrollmentActions } from './EnrollmentActions';
+import { MakeupSessionModal } from './MakeupSessionModal';
 
 /** AD-05 / AD-08: a class, its students, enrolling, closing. */
 export function ClassDetailPage() {
@@ -23,6 +24,7 @@ export function ClassDetailPage() {
   );
   const [editing, setEditing] = useState(false);
   const [enrolling, setEnrolling] = useState(false);
+  const [addingMakeup, setAddingMakeup] = useState(false);
   const reload = async () => {
     await Promise.all([reloadClass(), reloadStudents()]);
   };
@@ -68,6 +70,7 @@ export function ClassDetailPage() {
           !closed && (
             <Space wrap>
               <Button onClick={() => setEditing(true)}>Sửa</Button>
+              <Button onClick={() => setAddingMakeup(true)}>Thêm buổi bù</Button>
               <Button
                 danger
                 onClick={() =>
@@ -136,6 +139,7 @@ export function ClassDetailPage() {
           await reload();
         }}
       />
+      {addingMakeup && <MakeupSessionModal clazz={clazz} onClose={() => setAddingMakeup(false)} />}
     </Space>
   );
 }

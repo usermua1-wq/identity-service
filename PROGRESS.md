@@ -8,16 +8,18 @@
 | --- | --- | --- |
 | 1. Nền tảng | ✅ Xong (2026-12-12), nhánh `phase-1` | Đạt 5/5 tiêu chí nghiệm thu |
 | 2. Lớp học, học sinh | ✅ Xong phần code (2026-12-12), nhánh `phase-2` (tách từ `phase-1`) | Đạt 6/6 tiêu chí nghiệm thu; 123 test backend + 7 test frontend. **Chưa xem giao diện trên trình duyệt** |
-| 3. Buổi học | ⏭️ Việc tiếp theo | Chưa bắt đầu |
-| 4. Học phí | Chưa bắt đầu | |
+| 3. Buổi học | ✅ Xong phần code (2026-12-12), nhánh `phase-3` (tách từ `phase-2`) | Đạt 6/7 tiêu chí tự động; tiêu chí "điểm danh 20 học sinh dưới 1 phút" cần thử tay trên điện thoại. 183 test backend + 9 test frontend. **Chưa xem giao diện trên trình duyệt** |
+
+| 4. Học phí | ⏭️ Việc tiếp theo | Chưa bắt đầu |
 | 5. Học tập | Chưa bắt đầu | |
 | 6. Hoàn thiện | Chưa bắt đầu | |
 
 ## Việc tiếp theo
 
-1. Xem giao diện giai đoạn 2 trên trình duyệt. API đã chạy thử trên MySQL, nhưng chưa ai mở các màn hình mới.
-2. Quyết định merge `phase-1` và `phase-2`. Kho chưa có nhánh `main`, chỉ có `master` và `develop`. Chưa push nhánh nào.
-3. Giai đoạn 3: đọc `spec/phase-3-buoi-hoc.md`, lập kế hoạch và đợi người dùng đồng ý.
+1. Xem giao diện giai đoạn 2 và 3 trên trình duyệt, nhất là màn điểm danh trên điện thoại (bấm thử 20 học sinh, đo thời gian).
+2. Quyết định merge `phase-1`, `phase-2`, `phase-3`. Kho chưa có nhánh `main`, chỉ có `master` và `develop`. Chưa push nhánh nào.
+3. Xem lại các quyết định "tôi tự quyết" của giai đoạn 3 ở dưới.
+4. Giai đoạn 4: đọc `spec/phase-4-hoc-phi.md`, lập kế hoạch và đợi người dùng đồng ý.
 
 ## Quyết định đã chốt (spec chưa nói rõ)
 
@@ -60,6 +62,26 @@
 - **Thông báo trùng giờ, đủ sĩ số, thiếu giáo viên thay thế** (mã 1030–1033 và 1044): server viết sẵn bằng tiếng Việt, kèm tên lớp, thứ và giờ. Frontend hiện nguyên văn.
 - Giáo viên được xem danh sách môn và phòng (`/teacher/subjects`, `/teacher/rooms`), theo ma trận quyền.
 
+### Giai đoạn 3 (người dùng chốt ngày 2026-12-12)
+
+- **BR-07, giới hạn buổi bù** (mặc định 2) tính **theo từng học sinh, từng lớp, theo tháng của buổi nghỉ**.
+- **BR-05, 24 giờ** tính **từ giờ kết thúc buổi**. Admin sửa được bất cứ lúc nào.
+- **Học bù sang lớp khác:** chỉ cần **cùng môn** (cấp độ có thể khác), buổi chưa diễn ra và phòng còn chỗ.
+- Cảnh báo vắng không báo chỉ hiện trong web (bảng `notifications`), theo phần "Ngoài phạm vi".
+
+### Giai đoạn 3 (tôi tự quyết khi viết code, chưa hỏi người dùng; hãy xem lại)
+
+- **Sinh buổi:** job chạy mỗi đêm lúc 1h và một lần khi khởi động server, sinh trước 4 tuần (`app.sessions.*`). Tạo lớp thì sinh ngay. Mỗi buổi nhớ "khung giờ gốc" (`originDate`, `originStartTime`), nên chạy lại không tạo trùng kể cả khi buổi đã bị dời hay hủy.
+- **Sửa lớp:** buổi sắp tới (chưa bắt đầu, còn SCHEDULED) theo giáo viên, phòng và giờ kết thúc mới, trừ buổi đã được đặt dạy thay, đổi phòng hay dời giờ riêng. Buổi thuộc khung giờ bị bỏ thì bị xóa, hoặc chuyển CANCELLED nếu đã có điểm danh hay báo nghỉ trỏ vào. **Đóng lớp** thì hủy các buổi sắp tới. **Giáo viên ngừng cộng tác** thì buổi sắp tới (kể cả buổi dạy thay) về giáo viên mới của lớp.
+- **Danh sách điểm danh của một buổi:** học sinh đã vào lớp trước ngày đó, chưa nghỉ, không bảo lưu từ trước ngày đó (thêm cột `Enrollment.heldAt`); cộng học sinh học bù; cộng ai đã có điểm danh. Buổi bù "không cả lớp" chỉ có học sinh được xếp bù.
+- **Ai điểm danh:** chỉ giáo viên dạy buổi đó (giáo viên dạy thay, nếu có). Giáo viên của lớp vẫn xem được buổi dạy thay nhưng không điểm danh. Chỉ điểm danh được khi buổi đã bắt đầu. Đóng buổi (ghi nội dung, chuyển DONE) cũng vậy.
+- **Học sinh đã báo nghỉ:** ô điểm danh điền sẵn "Vắng có báo" nhưng giáo viên vẫn đổi được (ví dụ học sinh vẫn đến). Chưa lưu thì chưa có gì trong cơ sở dữ liệu.
+- **Báo nghỉ:** được trước giờ bắt đầu buổi (khoảng báo trước `absence-notice-lead` mặc định 0 phút); hủy báo nghỉ cũng chỉ trước giờ bắt đầu. Hủy báo nghỉ thì bỏ luôn buổi bù đã xếp.
+- **Xếp bù:** chỉ cho báo nghỉ còn hiệu lực; nếu buổi nghỉ đã điểm danh thì phải là "Vắng có báo". "Còn chỗ" = số học sinh trong danh sách buổi đó < sức chứa phòng. Gợi ý buổi bù trong 8 tuần tới, bỏ các buổi học sinh đã có mặt. Xếp và bỏ bù đều gửi thông báo cho gia đình.
+- **Kiểm tra trùng lịch cho từng buổi** (dời buổi, dạy thay, buổi bù): so với các buổi khác cùng ngày **và** khung giờ cố định của lớp chưa sinh buổi. Ngược lại, khi tạo hay sửa lớp, BR-04 vẫn chỉ so với lịch cố định của lớp khác, **chưa so với buổi bù hay buổi đã dời**.
+- **Báo cáo số buổi dạy** đếm buổi DONE theo người thực dạy (giáo viên dạy thay được tính). Tỉ lệ đi học = (có mặt + muộn) / số lượt đã điểm danh.
+- Chuông thông báo có cho mọi vai trò (`/me/notifications`), cập nhật mỗi phút.
+
 ## Giai đoạn 2: đã làm gì
 
 - **Backend:** entity `Subject`, `Level`, `Room`, `Teacher`, `Student`, `AccountStudent`, `Clazz` (bảng `classes`), `ClassSchedule`, `Enrollment`. Service `CatalogService`, `TeacherService`, `StudentService`, `ClassService`, `EnrollmentService`, `TeacherPortalService`, `FamilyPortalService`. Logic BR-03 và BR-04 nằm ở `ScheduleRules` và `Schedules`. `DefaultDataScopeService` đã tra cứu thật theo vai trò. Snapshot cho nhật ký nằm ở `AuditSnapshots`. Mã lỗi mới từ 1021 đến 1050.
@@ -85,6 +107,32 @@
   5. ✅ Tài khoản gia đình gắn 2 học sinh thấy cả hai, còn học sinh khác thì nhận 403.
   6. ✅ Mọi thay đổi đều ghi `AuditLog` với giá trị cũ và mới. Thao tác bị từ chối thì không ghi dòng nào.
 - **Chạy thử trên MySQL:** đã tạo dữ liệu mẫu qua API, mọi lệnh đúng như mong đợi. Dữ liệu mẫu gồm 2 môn, 2 cấp độ, 2 phòng, 2 giáo viên, 2 lớp, 2 học sinh và tài khoản gia đình `0912345001`. Mật khẩu tạm của giáo viên và gia đình chưa đổi; Admin đặt lại mật khẩu nếu cần đăng nhập thử.
+
+## Giai đoạn 3: đã làm gì
+
+- **Backend:** entity `Session` (bảng `sessions`), `Attendance`, `AbsenceNotice`, `Notification`; cột mới `Enrollment.heldAt`. `SessionGenerator` (sinh buổi, đồng bộ khi sửa hay đóng lớp) và `SessionJobs` (job đêm và lúc khởi động), `Rosters` (danh sách một buổi), `SessionRules` (BR-04 cho từng buổi), `SessionService`, `AbsenceService`, `NotificationService`, `ReportService`. Cấu hình ở `app.sessions.*`. Mã lỗi mới từ 1051 đến 1064.
+- **API:**
+  - `/admin/sessions` (kèm `/generate`, `/{id}/cancel|reschedule|substitute|attendance|close`), `POST /admin/classes/{id}/sessions` (buổi bù)
+  - `/admin/absence-notices` (kèm `/{id}/makeup-options`, `PUT|DELETE /{id}/makeup`)
+  - `/admin/reports/attendance`, `/admin/reports/teaching?month=`
+  - `/teacher/sessions`, `/teacher/sessions/{id}` (kèm `/attendance`, `/close`)
+  - `/family/students/{id}/sessions|attendance|absences`, `/family/absences/{id}/cancel`
+  - `/me/notifications` (kèm `/unread-count`, `/{id}/read`, `/read-all`)
+- **Frontend:**
+  - Admin: Buổi học (lịch tuần thật, sinh buổi), chi tiết buổi (dời, dạy thay, hủy, điểm danh, ghi nội dung), Báo nghỉ & học bù, Báo cáo; nút "Thêm buổi bù" ở chi tiết lớp.
+  - Giáo viên: Lịch dạy (hôm nay và theo tuần), màn điểm danh cho điện thoại: mọi học sinh mặc định "Có", bấm một lần để đổi, một nút Lưu cho cả lớp.
+  - Gia đình: Lịch học & báo nghỉ (chọn nhiều buổi rồi báo một lần), Điểm danh theo tháng kèm danh sách báo nghỉ và buổi bù.
+  - Chuông thông báo và trang Thông báo cho mọi vai trò.
+  - Sửa lỗi có từ giai đoạn 2: `npm run build` hỏng vì `vite.config.ts` dùng `process` mà không có kiểu Node.
+- **Kết quả các tiêu chí nghiệm thu** (`Phase3AcceptanceTest`):
+  1. ✅ Lớp T2–T4–T6: tạo lớp sinh đúng 12 buổi trong 4 tuần; sinh cho khoảng 01–14/03 tạo đúng 6 buổi, chạy lại (kể cả sau khi dời một buổi) tạo 0 buổi, mở rộng khoảng chỉ tạo buổi còn thiếu và dừng ở ngày kết thúc lớp.
+  2. ✅ Báo nghỉ sau giờ bắt đầu bị từ chối (1056), hủy báo nghỉ sau giờ bắt đầu cũng vậy; báo nghỉ hợp lệ hiện sẵn "Vắng có báo" kèm lý do trên màn điểm danh.
+  3. ⚠️ Điểm danh 20 học sinh: một màn hình, một lần lưu (test lưu 20 học sinh bằng một request). **Thời gian dưới 1 phút trên điện thoại cần thử tay.**
+  4. ✅ Giáo viên khác nhận 403; giáo viên dạy thay điểm danh được còn giáo viên lớp thì không; sau 24 giờ kể từ giờ kết thúc giáo viên nhận 1054, Admin vẫn sửa được; mọi thay đổi ghi nhật ký.
+  5. ✅ Vắng không báo tạo đúng một cảnh báo cho mỗi tài khoản gia đình gắn với học sinh (2 tài khoản), không gửi cho gia đình khác, không gửi lặp khi lưu lại.
+  6. ✅ Buổi bù thứ 3 trong tháng cho cùng lớp bị từ chối (1059), buổi bù của tháng khác vẫn được; buổi hết chỗ bị từ chối (1060); có mặt rồi thì không xếp bù (1061).
+  7. ✅ Báo cáo số buổi dạy khớp số buổi DONE, buổi dạy thay tính cho người dạy thay, buổi hủy và buổi chưa đóng không tính.
+- **Chạy thử trên MySQL:** khởi động sinh 14 buổi cho 2 lớp mẫu (Toán 9: 12 buổi; Lý 9 bắt đầu 04/01: 2 buổi).
 
 ## Chạy thử demo
 

@@ -60,10 +60,24 @@ const MESSAGES: Record<number, string> = {
   1048: 'Sức chứa mới nhỏ hơn sĩ số tối đa của một lớp đang mở trong phòng.',
   1049: 'Cần nhập số điện thoại hoặc email.',
   1050: 'Giá trị nằm ngoài khoảng cho phép.',
+  1051: 'Không tìm thấy buổi học.',
+  1052: 'Không thể thao tác ở trạng thái hiện tại của buổi học.',
+  1053: 'Buổi học chưa bắt đầu.',
+  1054: 'Đã quá thời hạn sửa điểm danh. Vui lòng liên hệ Admin.',
+  1055: 'Học sinh không thuộc buổi học này.',
+  1056: 'Chỉ báo nghỉ (hoặc hủy báo nghỉ) được trước giờ bắt đầu buổi.',
+  1057: 'Buổi này đã được báo nghỉ.',
+  1058: 'Không tìm thấy báo nghỉ.',
+  1059: 'Học sinh đã dùng hết số buổi bù của lớp trong tháng.',
+  1060: 'Buổi học đã hết chỗ.',
+  1061: 'Không thể xếp bù vào buổi này.',
+  1062: 'Không tìm thấy thông báo.',
+  1063: 'Giờ kết thúc phải sau giờ bắt đầu.',
+  1064: 'Thời gian mới phải ở sau thời điểm hiện tại.',
 };
 
 /** BR-03 / BR-04 clashes, a full class, a missing replacement teacher. */
-const DETAILED_CODES = new Set([1030, 1031, 1032, 1033, 1044]);
+const DETAILED_CODES = new Set([1030, 1031, 1032, 1033, 1044, 1059, 1060]);
 
 export function errorCode(error: unknown): number | undefined {
   if (error instanceof AxiosError) {

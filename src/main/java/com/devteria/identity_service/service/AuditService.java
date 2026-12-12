@@ -47,6 +47,9 @@ public class AuditService {
     public static final String ACCOUNT_STUDENTS_TABLE = "account_students";
     public static final String CLASSES_TABLE = "classes";
     public static final String ENROLLMENTS_TABLE = "enrollments";
+    public static final String SESSIONS_TABLE = "sessions";
+    public static final String ATTENDANCES_TABLE = "attendances";
+    public static final String ABSENCE_NOTICES_TABLE = "absence_notices";
 
     AuditLogRepository auditLogRepository;
     UserRepository userRepository;

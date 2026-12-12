@@ -31,6 +31,10 @@ public final class Schedules {
             return new Slot(schedule.getWeekday(), schedule.getStartTime(), schedule.getEndTime());
         }
 
+        public boolean overlapsTime(LocalTime otherStart, LocalTime otherEnd) {
+            return start.isBefore(otherEnd) && otherStart.isBefore(end);
+        }
+
         boolean overlaps(Slot other) {
             return weekday == other.weekday && start.isBefore(other.end) && other.start.isBefore(end);
         }

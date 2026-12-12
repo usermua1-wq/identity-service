@@ -49,6 +49,7 @@ public class ClassService {
     RoomRepository roomRepository;
     EnrollmentRepository enrollmentRepository;
     ScheduleRules scheduleRules;
+    SessionGenerator sessionGenerator;
     AuditService auditService;
     Clock clock;
 
@@ -77,6 +78,7 @@ public class ClassService {
         replaceSchedules(clazz, slots);
         classRepository.save(clazz);
         auditService.record(AuditAction.CREATE, AuditService.CLASSES_TABLE, clazz.getId(), null, ClassSnapshot.of(clazz));
+        sessionGenerator.generateAhead(clazz.getId());
         return toDTO(clazz);
     }
 
@@ -117,6 +119,8 @@ public class ClassService {
             }
         }
 
+        Teacher oldTeacher = clazz.getTeacher();
+        Room oldRoom = clazz.getRoom();
         ClassSnapshot before = ClassSnapshot.of(clazz);
         clazz.setName(request.name().trim());
         clazz.setSubject(subject);
@@ -131,6 +135,7 @@ public class ClassService {
         }
         classRepository.save(clazz);
         auditService.record(AuditAction.UPDATE, AuditService.CLASSES_TABLE, classId, before, ClassSnapshot.of(clazz));
+        sessionGenerator.onClassChanged(clazz, oldTeacher, oldRoom);
         return toDTO(clazz);
     }
 
@@ -155,6 +160,7 @@ public class ClassService {
         clazz.setClosedAt(clock.instant());
         classRepository.save(clazz);
         auditService.record(AuditAction.CLOSE, AuditService.CLASSES_TABLE, classId, before, ClassSnapshot.of(clazz));
+        sessionGenerator.cancelUpcoming(clazz);
         return toDTO(clazz);
     }
 

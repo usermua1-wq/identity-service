@@ -241,3 +241,142 @@ export interface ScheduleEntry {
   startTime: string;
   endTime: string;
 }
+
+// ----- Phase 3: sessions, attendance, absences, notifications, reports -----
+
+export type SessionType = 'REGULAR' | 'MAKEUP';
+export type SessionStatus = 'SCHEDULED' | 'DONE' | 'CANCELLED';
+export type AttendanceStatus = 'PRESENT' | 'LATE' | 'ABSENT_NOTIFIED' | 'ABSENT_UNNOTIFIED';
+export type AbsenceStatus = 'ACTIVE' | 'CANCELLED';
+export type NotificationType = 'ABSENCE_ALERT' | 'MAKEUP_SCHEDULED' | 'MAKEUP_REMOVED';
+
+export interface Session {
+  id: string;
+  classId: string;
+  className: string;
+  subjectName: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  roomId: string;
+  roomName: string;
+  teacherId: string;
+  teacherName: string;
+  classTeacherName: string;
+  substitute: boolean;
+  type: SessionType;
+  status: SessionStatus;
+  wholeClass: boolean;
+  moved: boolean;
+  originDate?: string;
+  originStartTime?: string;
+  content?: string;
+  note?: string;
+}
+
+export interface RosterEntry {
+  studentId: string;
+  code: string;
+  fullName: string;
+  guest: boolean;
+  status?: AttendanceStatus | null;
+  prefilled: boolean;
+  note?: string | null;
+  absenceReason?: string | null;
+  markedAt?: string | null;
+}
+
+export interface SessionDetail {
+  session: Session;
+  roster: RosterEntry[];
+  canMark: boolean;
+  editableUntil?: string | null;
+  seats: number;
+}
+
+export interface AttendanceItem {
+  studentId: string;
+  status: AttendanceStatus;
+  note?: string;
+}
+
+export interface Absence {
+  id: string;
+  studentId: string;
+  studentCode: string;
+  studentName: string;
+  session: Session;
+  reason?: string | null;
+  createdAt: string;
+  status: AbsenceStatus;
+  makeupSession?: Session | null;
+}
+
+export interface StudentSession {
+  session: Session;
+  absenceId?: string | null;
+  makeupGuest: boolean;
+  attendance?: AttendanceStatus | null;
+}
+
+export interface AttendanceCounts {
+  present: number;
+  late: number;
+  absentNotified: number;
+  absentUnnotified: number;
+  total: number;
+  rate?: number | null;
+}
+
+export interface StudentAttendance {
+  month: string;
+  totals: AttendanceCounts;
+  records: { sessionId: string; date: string; startTime: string; className: string; status: AttendanceStatus; note?: string | null }[];
+}
+
+export interface AttendanceReport {
+  from: string;
+  to: string;
+  classes: AttendanceReportRow[];
+  students: AttendanceReportRow[];
+}
+
+export interface AttendanceReportRow {
+  id: string;
+  name: string;
+  detail?: string | null;
+  counts: AttendanceCounts;
+}
+
+export interface TeachingReport {
+  month: string;
+  teachers: { teacherId: string; fullName: string; doneSessions: number }[];
+}
+
+export interface AppNotification {
+  id: number;
+  type: NotificationType;
+  title: string;
+  message: string;
+  studentId?: string | null;
+  sessionId?: string | null;
+  createdAt: string;
+  readAt?: string | null;
+}
+
+export interface RescheduleInput {
+  date: string;
+  startTime: string;
+  endTime: string;
+  roomId?: string;
+  reason?: string;
+}
+
+export interface MakeupSessionInput {
+  date: string;
+  startTime: string;
+  endTime: string;
+  roomId?: string;
+  teacherId?: string;
+  wholeClass: boolean;
+}

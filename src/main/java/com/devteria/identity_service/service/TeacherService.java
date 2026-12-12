@@ -53,6 +53,7 @@ public class TeacherService {
     ClassRepository classRepository;
     UserService userService;
     ScheduleRules scheduleRules;
+    SessionGenerator sessionGenerator;
     AuditService auditService;
 
     @Transactional
@@ -171,11 +172,13 @@ public class TeacherService {
                     clazz.getStartDate(), clazz.getEndDate(), Schedules.slots(clazz.getSchedules()));
             ClassSnapshot before = ClassSnapshot.of(clazz);
             clazz.setTeacher(replacement);
+            sessionGenerator.onClassChanged(clazz, teacher, clazz.getRoom());
             classRepository.saveAndFlush(clazz);
             auditService.record(AuditAction.UPDATE, AuditService.CLASSES_TABLE, clazz.getId(), before,
                     ClassSnapshot.of(clazz));
         }
 
+        sessionGenerator.handBackSessions(teacher);
         TeacherSnapshot before = TeacherSnapshot.of(teacher);
         teacher.setStatus(TeacherStatus.INACTIVE);
         teacherRepository.save(teacher);

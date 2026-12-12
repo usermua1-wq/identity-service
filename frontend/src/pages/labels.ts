@@ -1,5 +1,16 @@
 import dayjs from 'dayjs';
-import type { ClassStatus, EnrollmentStatus, ScheduleSlot, StudentStatus, TeacherStatus, TeacherType } from '../api/types';
+import type {
+  AttendanceStatus,
+  ClassStatus,
+  EnrollmentStatus,
+  NotificationType,
+  ScheduleSlot,
+  Session,
+  SessionStatus,
+  StudentStatus,
+  TeacherStatus,
+  TeacherType,
+} from '../api/types';
 
 /** 2 = Monday ... 7 = Saturday, 8 = Sunday, as on the server. */
 export const WEEKDAYS = [2, 3, 4, 5, 6, 7, 8];
@@ -67,3 +78,39 @@ export function options<T extends string>(labels: Record<T, string | { label: st
     return { value, label: typeof entry === 'string' ? entry : entry.label };
   });
 }
+
+export const SESSION_STATUS: Record<SessionStatus, { label: string; color: string }> = {
+  SCHEDULED: { label: 'Sắp diễn ra', color: 'blue' },
+  DONE: { label: 'Đã dạy', color: 'green' },
+  CANCELLED: { label: 'Đã hủy', color: 'red' },
+};
+
+export const ATTENDANCE_STATUS: Record<AttendanceStatus, { label: string; short: string; color: string }> = {
+  PRESENT: { label: 'Có mặt', short: 'Có', color: 'green' },
+  LATE: { label: 'Đi muộn', short: 'Muộn', color: 'gold' },
+  ABSENT_NOTIFIED: { label: 'Vắng có báo', short: 'Vắng CB', color: 'blue' },
+  ABSENT_UNNOTIFIED: { label: 'Vắng không báo', short: 'Vắng KB', color: 'red' },
+};
+
+export const ATTENDANCE_ORDER: AttendanceStatus[] = ['PRESENT', 'LATE', 'ABSENT_NOTIFIED', 'ABSENT_UNNOTIFIED'];
+
+export const NOTIFICATION_TYPE: Record<NotificationType, { label: string; color: string }> = {
+  ABSENCE_ALERT: { label: 'Vắng không báo', color: 'red' },
+  MAKEUP_SCHEDULED: { label: 'Lịch học bù', color: 'green' },
+  MAKEUP_REMOVED: { label: 'Hủy học bù', color: 'default' },
+};
+
+/** "T2 14/12 · 18:00–19:30" */
+export function formatSessionTime(s: Pick<Session, 'date' | 'startTime' | 'endTime'>): string {
+  const day = dayjs(s.date);
+  const weekday = day.day() === 0 ? 8 : day.day() + 1;
+  return `${weekdayLabel(weekday)} ${day.format('DD/MM')} · ${shortTime(s.startTime)}–${shortTime(s.endTime)}`;
+}
+
+/** Monday of the week containing the date. */
+export function weekStart(date: dayjs.Dayjs): dayjs.Dayjs {
+  const offset = (date.day() + 6) % 7;
+  return date.subtract(offset, 'day').startOf('day');
+}
+
+export const ISO_DATE = 'YYYY-MM-DD';

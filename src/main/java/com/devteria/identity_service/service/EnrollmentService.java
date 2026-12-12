@@ -75,6 +75,7 @@ public class EnrollmentService {
     public EnrollmentDTO hold(String enrollmentId) {
         Enrollment enrollment = findEnrollment(enrollmentId);
         requireStatus(enrollment, ScheduleRules.SEATED);
+        enrollment.setHeldAt(today());
         return changeStatus(enrollment, EnrollmentStatus.ON_HOLD, null);
     }
 
@@ -94,6 +95,7 @@ public class EnrollmentService {
             scheduleRules.checkStudentFree(student.getId(), student.getFullName(), from, clazz.getEndDate(),
                     Schedules.slots(clazz.getSchedules()), clazz.getId(), enrollment.getId());
         }
+        enrollment.setHeldAt(null);
         return changeStatus(enrollment, EnrollmentStatus.ACTIVE, null);
     }
 

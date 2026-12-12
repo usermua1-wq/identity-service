@@ -23,6 +23,13 @@ app:
     max-failed-logins: 5      # BR-02: số lần đăng nhập sai liên tiếp trước khi khóa tạm
     lock-duration: 15m        # BR-02: thời gian khóa tạm
     min-password-length: 8
+  sessions:
+    generate-weeks: 4             # AD-06: số tuần buổi học được sinh sẵn
+    generate-cron: "0 0 1 * * *"  # AD-06: giờ chạy job sinh buổi (1h sáng mỗi ngày)
+    attendance-edit-window: 24h   # BR-05: GV được sửa điểm danh đến bao lâu sau giờ kết thúc buổi
+    max-makeups-per-month: 2      # BR-07: số buổi bù tối đa / học sinh / lớp / tháng
+    absence-notice-lead: 0m       # BR-06: phải báo nghỉ trước giờ bắt đầu buổi ít nhất bao lâu
+    generate-on-startup: true     # AD-06: cũng sinh buổi một lần khi khởi động
   init:
     admin-username: admin     # tài khoản ADMIN đầu tiên, tạo khi chưa có ADMIN nào
     admin-password: admin     # bắt buộc đổi ở lần đăng nhập đầu

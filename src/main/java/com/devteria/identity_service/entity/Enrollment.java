@@ -41,6 +41,9 @@ public class Enrollment {
 
     LocalDate leftAt;
 
+    /** The day a hold (bảo lưu) started; cleared on resume. From then on the student leaves attendance lists. */
+    LocalDate heldAt;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     EnrollmentStatus status;

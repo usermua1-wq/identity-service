@@ -78,4 +78,32 @@ public final class AuditSnapshots {
                     e.getLeftAt(), e.getStatus(), e.getDiscountPercent(), e.getTransferredFromId());
         }
     }
+
+    public record SessionSnapshot(String id, String classId, LocalDate date, LocalTime startTime, LocalTime endTime,
+                                  String roomId, String teacherId, com.devteria.identity_service.enums.SessionType type,
+                                  com.devteria.identity_service.enums.SessionStatus status, boolean wholeClass,
+                                  String content, String note) {
+        public static SessionSnapshot of(Session s) {
+            return new SessionSnapshot(s.getId(), s.getClazz().getId(), s.getDate(), s.getStartTime(), s.getEndTime(),
+                    s.getRoom().getId(), s.getTeacher().getId(), s.getType(), s.getStatus(), s.isWholeClass(),
+                    s.getContent(), s.getNote());
+        }
+    }
+
+    public record AttendanceSnapshot(String id, String sessionId, String studentId,
+                                     com.devteria.identity_service.enums.AttendanceStatus status, String note,
+                                     String markedBy) {
+        public static AttendanceSnapshot of(Attendance a) {
+            return new AttendanceSnapshot(a.getId(), a.getSession().getId(), a.getStudent().getId(), a.getStatus(),
+                    a.getNote(), a.getMarkedBy());
+        }
+    }
+
+    public record AbsenceSnapshot(String id, String studentId, String sessionId, String reason,
+                                  String makeupSessionId, com.devteria.identity_service.enums.AbsenceStatus status) {
+        public static AbsenceSnapshot of(AbsenceNotice n) {
+            return new AbsenceSnapshot(n.getId(), n.getStudent().getId(), n.getSession().getId(), n.getReason(),
+                    n.getMakeupSession() == null ? null : n.getMakeupSession().getId(), n.getStatus());
+        }
+    }
 }

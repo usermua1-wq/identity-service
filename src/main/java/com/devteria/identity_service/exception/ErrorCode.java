@@ -59,6 +59,23 @@ public enum ErrorCode {
     ROOM_CAPACITY_TOO_SMALL(1048, "An open class in this room has more seats than the new capacity", HttpStatus.BAD_REQUEST),
     CONTACT_REQUIRED(1049, "A phone number or an email is required", HttpStatus.BAD_REQUEST),
     VALUE_OUT_OF_RANGE(1050, "A value is out of range", HttpStatus.BAD_REQUEST),
+    SESSION_NOT_FOUND(1051, "Session not found", HttpStatus.NOT_FOUND),
+    SESSION_STATUS_INVALID(1052, "This change isn't allowed in the session's current status", HttpStatus.BAD_REQUEST),
+    SESSION_NOT_STARTED(1053, "The session hasn't started yet", HttpStatus.BAD_REQUEST),
+    // BR-05: after the edit window only the Admin may change attendance.
+    ATTENDANCE_LOCKED(1054, "Attendance can no longer be changed by the teacher. Ask the Admin", HttpStatus.FORBIDDEN),
+    STUDENT_NOT_IN_SESSION(1055, "The student isn't in this session", HttpStatus.BAD_REQUEST),
+    // BR-06
+    ABSENCE_TOO_LATE(1056, "Absences must be reported before the session starts", HttpStatus.BAD_REQUEST),
+    ABSENCE_EXISTED(1057, "This absence is already reported", HttpStatus.BAD_REQUEST),
+    ABSENCE_NOT_FOUND(1058, "Absence notice not found", HttpStatus.NOT_FOUND),
+    // BR-07. The message says which limit was hit.
+    MAKEUP_LIMIT(1059, "The student has used all makeups for this class this month", HttpStatus.BAD_REQUEST),
+    SESSION_FULL(1060, "The room has no free seat in this session", HttpStatus.BAD_REQUEST),
+    MAKEUP_NOT_ALLOWED(1061, "This session can't be used as a makeup", HttpStatus.BAD_REQUEST),
+    NOTIFICATION_NOT_FOUND(1062, "Notification not found", HttpStatus.NOT_FOUND),
+    TIME_INVALID(1063, "The end time must be after the start time", HttpStatus.BAD_REQUEST),
+    TIME_IN_PAST(1064, "The new time must be later than now", HttpStatus.BAD_REQUEST),
     ;
     private final int code;
     private final String message;

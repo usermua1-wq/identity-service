@@ -28,6 +28,9 @@ app:
     max-failed-logins: 5
     lock-duration: 15m
     min-password-length: 8
+  sessions:
+    generate-cron: "-"   # no nightly job in tests
+    generate-on-startup: false
 
 logging:
   level:

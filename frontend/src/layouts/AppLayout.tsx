@@ -4,6 +4,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import type { Role } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { ROLE_LABELS } from '../auth/roles';
+import { NotificationBell } from '../components/NotificationBell';
 
 const MENUS: Record<Role, { key: string; label: string }[]> = {
   ADMIN: [
@@ -11,16 +12,27 @@ const MENUS: Record<Role, { key: string; label: string }[]> = {
     { key: '/admin/classes', label: 'Lớp học' },
     { key: '/admin/students', label: 'Học sinh' },
     { key: '/admin/teachers', label: 'Giáo viên' },
+    { key: '/admin/sessions', label: 'Buổi học' },
+    { key: '/admin/absences', label: 'Báo nghỉ & học bù' },
     { key: '/admin/timetable', label: 'Lịch tổng' },
+    { key: '/admin/reports', label: 'Báo cáo' },
     { key: '/admin/catalog', label: 'Danh mục' },
     { key: '/admin/users', label: 'Tài khoản' },
     { key: '/admin/audit-logs', label: 'Nhật ký hệ thống' },
   ],
-  TEACHER: [{ key: '/teacher', label: 'Lớp của tôi' }],
-  FAMILY: [{ key: '/family', label: 'Lớp đang học' }],
+  TEACHER: [
+    { key: '/teacher', label: 'Lịch dạy' },
+    { key: '/teacher/classes', label: 'Lớp của tôi' },
+  ],
+  FAMILY: [
+    { key: '/family/schedule', label: 'Lịch học & báo nghỉ' },
+    { key: '/family/attendance', label: 'Điểm danh' },
+    { key: '/family', label: 'Lớp đang học' },
+  ],
 };
 
 const COMMON = [
+  { key: '/notifications', label: 'Thông báo' },
   { key: '/profile', label: 'Hồ sơ cá nhân' },
   { key: '/change-password', label: 'Đổi mật khẩu' },
 ];
@@ -85,6 +97,7 @@ export function AppLayout() {
             <Typography.Text strong>{user.fullName || user.username}</Typography.Text>
             <Typography.Text type="secondary"> · {ROLE_LABELS[user.role]}</Typography.Text>
           </div>
+          <NotificationBell />
           <Button
             onClick={async () => {
               await logout();
