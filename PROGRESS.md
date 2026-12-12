@@ -17,7 +17,7 @@
 ## Việc tiếp theo
 
 1. Xem giao diện giai đoạn 2 và 3 trên trình duyệt, nhất là màn điểm danh trên điện thoại (bấm thử 20 học sinh, đo thời gian).
-2. Quyết định merge `phase-1`, `phase-2`, `phase-3`. Kho chưa có nhánh `main`, chỉ có `master` và `develop`. Chưa push nhánh nào.
+2. Đã merge (fast-forward) giai đoạn 1–3 vào `develop` và push `develop`, `phase-3` lên remote `identity` (2026-12-12). Nhánh `phase-1`, `phase-2` chỉ có ở máy. Các giai đoạn sau tách nhánh từ `develop`.
 3. Xem lại các quyết định "tôi tự quyết" của giai đoạn 3 ở dưới.
 4. Giai đoạn 4: đọc `spec/phase-4-hoc-phi.md`, lập kế hoạch và đợi người dùng đồng ý.
 
