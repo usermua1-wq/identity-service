@@ -9,5 +9,13 @@ public enum AuditAction {
     RESET_PASSWORD,
     CHANGE_PASSWORD,
     /** The temporary lock after too many failed logins (BR-02). */
-    AUTO_LOCK
+    AUTO_LOCK,
+    /** A class is closed (AD-05). */
+    CLOSE,
+    /** A teacher stops or resumes working at the center (AD-04). */
+    DEACTIVATE,
+    ACTIVATE,
+    /** A FAMILY account is linked to or unlinked from a student (AD-02). */
+    LINK,
+    UNLINK
 }

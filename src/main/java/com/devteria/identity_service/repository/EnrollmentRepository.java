@@ -1,0 +1,56 @@
+package com.devteria.identity_service.repository;
+
+import com.devteria.identity_service.entity.Enrollment;
+import com.devteria.identity_service.enums.EnrollmentStatus;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+
+import java.util.Collection;
+import java.util.List;
+
+public interface EnrollmentRepository extends JpaRepository<Enrollment, String> {
+    long countByClazzIdAndStatusIn(String classId, Collection<EnrollmentStatus> statuses);
+
+    boolean existsByStudentIdAndClazzIdAndStatusIn(String studentId, String classId,
+                                                   Collection<EnrollmentStatus> statuses);
+
+    boolean existsByStudentIdAndStatusIn(String studentId, Collection<EnrollmentStatus> statuses);
+
+    @Query("""
+            select e from Enrollment e join fetch e.clazz c
+            where e.student.id = :studentId and e.status in :statuses and c.closed = false
+            """)
+    List<Enrollment> findOpenByStudentId(String studentId, Collection<EnrollmentStatus> statuses);
+
+    @Query("""
+            select e from Enrollment e join fetch e.student s
+            where e.clazz.id = :classId and e.status in :statuses
+            order by s.fullName
+            """)
+    List<Enrollment> findByClassId(String classId, Collection<EnrollmentStatus> statuses);
+
+    @Query("""
+            select e from Enrollment e join fetch e.clazz c
+            where e.student.id = :studentId
+            order by e.joinedAt desc, e.createdAt desc
+            """)
+    List<Enrollment> findAllByStudentId(String studentId);
+
+    @Query("""
+            select e from Enrollment e join fetch e.clazz c
+            where e.student.id = :studentId and e.status in :statuses
+            order by c.startDate
+            """)
+    List<Enrollment> findByStudentId(String studentId, Collection<EnrollmentStatus> statuses);
+
+    /** A FAMILY account may see a class one of its students is (or was) in. */
+    @Query("""
+            select count(e) > 0 from Enrollment e, AccountStudent a
+            where a.student = e.student and a.user.id = :userId and e.clazz.id = :classId
+            """)
+    boolean existsForFamily(String classId, String userId);
+
+    /** A teacher may see a student who is in one of the teacher's classes (including on hold). */
+    boolean existsByStudentIdAndClazzTeacherUserIdAndStatusIn(String studentId, String userId,
+                                                              Collection<EnrollmentStatus> statuses);
+}

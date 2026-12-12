@@ -1,0 +1,756 @@
+package com.devteria.identity_service;
+
+import com.devteria.identity_service.entity.AuditLog;
+import com.devteria.identity_service.entity.User;
+import com.devteria.identity_service.enums.Role;
+import com.devteria.identity_service.enums.UserStatus;
+import com.devteria.identity_service.repository.*;
+import com.devteria.identity_service.util.MutableClock;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.stream.StreamSupport;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.http.HttpHeaders.AUTHORIZATION;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * Acceptance criteria of spec/phase-2-lop-hoc-sinh.md, end to end through the real security filter chain,
+ * services and H2. Shares Phase1AcceptanceTest's clock (2026-12-12 09:00 in Vietnam), so both use one context.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(Phase1AcceptanceTest.ClockConfig.class)
+@DisplayName("Phase 2 acceptance criteria")
+class Phase2AcceptanceTest {
+
+    static final String ADMIN = "admin.test";
+    static final String PASSWORD = "Password123";
+    static final String START = "2027-01-04"; // a Monday
+    static final String END = "2027-05-31";
+    static final List<Integer> MON_WED_FRI = List.of(2, 4, 6);
+
+    @Autowired MockMvc mockMvc;
+    @Autowired ObjectMapper objectMapper;
+    @Autowired MutableClock clock;
+    @Autowired PasswordEncoder passwordEncoder;
+    @Autowired UserRepository userRepository;
+    @Autowired AuditLogRepository auditLogRepository;
+    @Autowired InvalidatedTokenRepository invalidatedTokenRepository;
+    @Autowired EnrollmentRepository enrollmentRepository;
+    @Autowired AccountStudentRepository accountStudentRepository;
+    @Autowired ClassRepository classRepository;
+    @Autowired TeacherRepository teacherRepository;
+    @Autowired StudentRepository studentRepository;
+    @Autowired SubjectRepository subjectRepository;
+    @Autowired LevelRepository levelRepository;
+    @Autowired RoomRepository roomRepository;
+
+    String adminToken;
+    String math;
+    String physics;
+    String grade9;
+    String room1;
+    String room2;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        clock.setInstant(Phase1AcceptanceTest.START);
+        clean();
+        userRepository.save(User.builder()
+                .username(ADMIN)
+                .passwordHash(passwordEncoder.encode(PASSWORD))
+                .role(Role.ADMIN)
+                .status(UserStatus.ACTIVE)
+                .build());
+        adminToken = loginToken(ADMIN, PASSWORD);
+        math = id(send(post("/admin/subjects"), adminToken, Map.of("name", "Toán")));
+        physics = id(send(post("/admin/subjects"), adminToken, Map.of("name", "Vật lý")));
+        grade9 = id(send(post("/admin/levels"), adminToken, Map.of("name", "Lớp 9")));
+        room1 = id(send(post("/admin/rooms"), adminToken, Map.of("name", "P101", "capacity", 20)));
+        room2 = id(send(post("/admin/rooms"), adminToken, Map.of("name", "P102", "capacity", 20)));
+    }
+
+    /** Phase 1's test shares the database and deletes users, which the rows made here point to. */
+    @AfterEach
+    void clean() {
+        enrollmentRepository.deleteAll();
+        accountStudentRepository.deleteAll();
+        classRepository.deleteAll();
+        teacherRepository.deleteAll();
+        studentRepository.deleteAll();
+        subjectRepository.deleteAll();
+        levelRepository.deleteAll();
+        roomRepository.deleteAll();
+        auditLogRepository.deleteAll();
+        invalidatedTokenRepository.deleteAll();
+        userRepository.deleteAll();
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    @Nested
+    @DisplayName("1. A class meets Mon-Wed-Fri 18:00-19:30; a second class in the same room or with the same teacher at that time is refused (BR-04)")
+    class ClassScheduleConflicts {
+
+        @Test
+        void createClassWithFixedSchedule() throws Exception {
+            String teacher = createTeacher("0901000001", math).id;
+            JsonNode created = result(send(post("/admin/classes"), adminToken,
+                    classBody("Toán 9 – Ca tối A", math, teacher, room1, 20, slots(MON_WED_FRI, "18:00", "19:30")))
+                    .andExpect(status().isOk()));
+            assertThat(created.at("/status").asText()).isEqualTo("UPCOMING");
+            assertThat(created.at("/schedules")).hasSize(3);
+            assertThat(created.at("/schedules/0/weekday").asInt()).isEqualTo(2);
+            assertThat(created.at("/schedules/0/startTime").asText()).startsWith("18:00");
+            assertThat(created.at("/schedules/0/endTime").asText()).startsWith("19:30");
+            assertThat(created.at("/teacher/fullName").asText()).isEqualTo("GV 0901000001");
+
+            // From the start date on, the class is ACTIVE without anyone changing it.
+            clock.setInstant(java.time.Instant.parse("2027-01-04T01:00:00Z"));
+            send(get("/admin/classes/" + created.at("/id").asText()), adminToken, null)
+                    .andExpect(jsonPath("$.result.status").value("ACTIVE"));
+        }
+
+        @Test
+        void sameRoomAtTheSameTimeIsRefused() throws Exception {
+            String teacherA = createTeacher("0901000001", math).id;
+            String teacherB = createTeacher("0901000002", math).id;
+            createClass("Toán 9A", math, teacherA, room1, 20, slots(MON_WED_FRI, "18:00", "19:30"));
+
+            send(post("/admin/classes"), adminToken,
+                    classBody("Toán 9B", math, teacherB, room1, 20, slots(List.of(4), "19:00", "20:30")))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(1031))
+                    .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("Toán 9A")))
+                    .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("T4 18:00–19:30")));
+            assertThat(classRepository.count()).isEqualTo(1);
+        }
+
+        @Test
+        void sameTeacherAtTheSameTimeIsRefused() throws Exception {
+            String teacherA = createTeacher("0901000001", math).id;
+            createClass("Toán 9A", math, teacherA, room1, 20, slots(MON_WED_FRI, "18:00", "19:30"));
+
+            send(post("/admin/classes"), adminToken,
+                    classBody("Toán 9C", math, teacherA, room2, 20, slots(List.of(6), "17:00", "18:30")))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(1030));
+        }
+
+        @Test
+        void noClashWhenTimesDaysOrDatesDontOverlap() throws Exception {
+            String teacherA = createTeacher("0901000001", math).id;
+            createClass("Toán 9A", math, teacherA, room1, 20, slots(MON_WED_FRI, "18:00", "19:30"));
+
+            // Right after (19:30 is free again), on another day, or after the first class has ended.
+            createClass("Toán 9 tối muộn", math, teacherA, room1, 20, slots(MON_WED_FRI, "19:30", "21:00"));
+            createClass("Toán 9 thứ 3", math, teacherA, room1, 20, slots(List.of(3), "18:00", "19:30"));
+            send(post("/admin/classes"), adminToken, classBody("Toán 9 hè", math, teacherA, room1, 20,
+                    slots(MON_WED_FRI, "18:00", "19:30"), "2027-06-01", "2027-08-31"))
+                    .andExpect(status().isOk());
+            // A closed class doesn't block the slot.
+            String other = createClass("Toán 9 cũ", math, teacherA, room2, 20, slots(List.of(7), "08:00", "09:30"));
+            send(post("/admin/classes/" + other + "/close"), adminToken, null).andExpect(status().isOk());
+            createClass("Toán 9 sáng T7", math, teacherA, room2, 20, slots(List.of(7), "08:00", "09:30"));
+        }
+
+        @Test
+        void editingAClassIntoAClashIsRefused() throws Exception {
+            String teacherA = createTeacher("0901000001", math).id;
+            String teacherB = createTeacher("0901000002", math).id;
+            createClass("Toán 9A", math, teacherA, room1, 20, slots(MON_WED_FRI, "18:00", "19:30"));
+            String second = createClass("Toán 9B", math, teacherB, room2, 20, slots(MON_WED_FRI, "18:00", "19:30"));
+
+            send(put("/admin/classes/" + second), adminToken,
+                    classBody("Toán 9B", math, teacherB, room1, 20, slots(MON_WED_FRI, "18:00", "19:30")))
+                    .andExpect(jsonPath("$.code").value(1031));
+            send(put("/admin/classes/" + second), adminToken,
+                    classBody("Toán 9B", math, teacherA, room2, 20, slots(MON_WED_FRI, "18:00", "19:30")))
+                    .andExpect(jsonPath("$.code").value(1030));
+        }
+
+        @Test
+        void otherClassRules() throws Exception {
+            String teacherA = createTeacher("0901000001", math).id;
+            // More seats than the room has.
+            send(post("/admin/classes"), adminToken,
+                    classBody("Toán 9A", math, teacherA, room1, 25, slots(MON_WED_FRI, "18:00", "19:30")))
+                    .andExpect(jsonPath("$.code").value(1038));
+            // A subject the teacher doesn't teach.
+            send(post("/admin/classes"), adminToken,
+                    classBody("Lý 9A", physics, teacherA, room1, 20, slots(MON_WED_FRI, "18:00", "19:30")))
+                    .andExpect(jsonPath("$.code").value(1041));
+            // A slot that ends before it starts, and a weekday out of range.
+            send(post("/admin/classes"), adminToken,
+                    classBody("Toán 9A", math, teacherA, room1, 20, slots(List.of(2), "19:30", "18:00")))
+                    .andExpect(jsonPath("$.code").value(1037));
+            send(post("/admin/classes"), adminToken,
+                    classBody("Toán 9A", math, teacherA, room1, 20, slots(List.of(9), "18:00", "19:30")))
+                    .andExpect(jsonPath("$.code").value(1037));
+            // End before start.
+            send(post("/admin/classes"), adminToken, classBody("Toán 9A", math, teacherA, room1, 20,
+                    slots(MON_WED_FRI, "18:00", "19:30"), END, START))
+                    .andExpect(jsonPath("$.code").value(1036));
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    @Nested
+    @DisplayName("2. Enrolling in a full class or at a clashing time is refused with a clear message (BR-03)")
+    class EnrollmentRules {
+
+        @Test
+        void fullClassIsRefused() throws Exception {
+            String teacher = createTeacher("0901000001", math).id;
+            String clazz = createClass("Toán 9A", math, teacher, room1, 2, slots(MON_WED_FRI, "18:00", "19:30"));
+            String first = enroll(createStudent("An"), clazz);
+            enroll(createStudent("Bình"), clazz);
+            String third = createStudent("Chi");
+
+            send(post("/admin/enrollments"), adminToken, Map.of("studentId", third, "classId", clazz))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(1032))
+                    .andExpect(jsonPath("$.message").value("Lớp \"Toán 9A\" đã đủ sĩ số (2/2 học sinh)."));
+
+            // A student on hold frees the seat (decision 2026-12-12); coming back then needs a seat again.
+            send(post("/admin/enrollments/" + first + "/hold"), adminToken, null).andExpect(status().isOk());
+            enroll(third, clazz);
+            send(post("/admin/enrollments/" + first + "/resume"), adminToken, null)
+                    .andExpect(jsonPath("$.code").value(1032));
+        }
+
+        @Test
+        void trialTakesASeat() throws Exception {
+            String teacher = createTeacher("0901000001", math).id;
+            String clazz = createClass("Toán 9A", math, teacher, room1, 1, slots(MON_WED_FRI, "18:00", "19:30"));
+            send(post("/admin/enrollments"), adminToken,
+                    Map.of("studentId", createStudent("An"), "classId", clazz, "trial", true))
+                    .andExpect(jsonPath("$.result.status").value("TRIAL"));
+            send(post("/admin/enrollments"), adminToken, Map.of("studentId", createStudent("Bình"), "classId", clazz))
+                    .andExpect(jsonPath("$.code").value(1032));
+        }
+
+        @Test
+        void clashingTimeIsRefused() throws Exception {
+            String teacherA = createTeacher("0901000001", math).id;
+            String teacherB = createTeacher("0901000002", physics).id;
+            String mathClass = createClass("Toán 9A", math, teacherA, room1, 20, slots(MON_WED_FRI, "18:00", "19:30"));
+            String physicsClass = createClass("Lý 9A", physics, teacherB, room2, 20, slots(List.of(4), "19:00", "20:30"));
+            String student = createStudent("An");
+            enroll(student, mathClass);
+
+            long auditRows = auditLogRepository.count();
+            send(post("/admin/enrollments"), adminToken, Map.of("studentId", student, "classId", physicsClass))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(1033))
+                    .andExpect(jsonPath("$.message").value(
+                            "Học sinh An đang học lớp \"Toán 9A\" vào T4 18:00–19:30 (lớp đó học từ 04/01/2027 đến 31/05/2027), trùng giờ."));
+            assertThat(auditLogRepository.count()).isEqualTo(auditRows);
+
+            // A class on another day is fine.
+            String late = createClass("Lý 9B", physics, teacherB, room2, 20, slots(List.of(5), "18:00", "19:30"));
+            enroll(student, late);
+        }
+
+        @Test
+        void sameClassTwiceIsRefused() throws Exception {
+            String teacher = createTeacher("0901000001", math).id;
+            String clazz = createClass("Toán 9A", math, teacher, room1, 20, slots(MON_WED_FRI, "18:00", "19:30"));
+            String student = createStudent("An");
+            enroll(student, clazz);
+            send(post("/admin/enrollments"), adminToken, Map.of("studentId", student, "classId", clazz))
+                    .andExpect(jsonPath("$.code").value(1034));
+        }
+
+        @Test
+        void closedClassOrInactiveStudentIsRefused() throws Exception {
+            String teacher = createTeacher("0901000001", math).id;
+            String clazz = createClass("Toán 9A", math, teacher, room1, 20, slots(MON_WED_FRI, "18:00", "19:30"));
+            String student = createStudent("An");
+            String enrollment = enroll(student, clazz);
+
+            // A student still in a class can't be made inactive.
+            send(put("/admin/students/" + student), adminToken, studentBody("An", "INACTIVE"))
+                    .andExpect(jsonPath("$.code").value(1045));
+
+            // Closing the class ends the enrollments in it.
+            send(post("/admin/classes/" + clazz + "/close"), adminToken, null)
+                    .andExpect(jsonPath("$.result.status").value("CLOSED"));
+            assertThat(enrollmentRepository.findById(enrollment).orElseThrow().getStatus().name()).isEqualTo("LEFT");
+            send(post("/admin/enrollments"), adminToken, Map.of("studentId", createStudent("Bình"), "classId", clazz))
+                    .andExpect(jsonPath("$.code").value(1035));
+
+            send(put("/admin/students/" + student), adminToken, studentBody("An", "INACTIVE")).andExpect(status().isOk());
+            String other = createClass("Toán 9B", math, teacher, room1, 20, slots(List.of(3), "18:00", "19:30"));
+            send(post("/admin/enrollments"), adminToken, Map.of("studentId", student, "classId", other))
+                    .andExpect(jsonPath("$.code").value(1042));
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    @Nested
+    @DisplayName("3. A transfer keeps the old enrollment as history")
+    class Transfer {
+
+        @Test
+        void transferKeepsHistory() throws Exception {
+            String teacher = createTeacher("0901000001", math).id;
+            String classA = createClass("Toán 9A", math, teacher, room1, 20, slots(MON_WED_FRI, "18:00", "19:30"));
+            String classB = createClass("Toán 9B", math, teacher, room1, 20, slots(List.of(3, 5), "18:00", "19:30"));
+            String student = createStudent("An");
+            String old = result(send(post("/admin/enrollments"), adminToken,
+                    Map.of("studentId", student, "classId", classA, "joinedAt", "2027-01-04", "discountPercent", 10)))
+                    .at("/id").asText();
+
+            JsonNode moved = result(send(post("/admin/enrollments/" + old + "/transfer"), adminToken,
+                    Map.of("toClassId", classB, "date", "2027-02-01")).andExpect(status().isOk()));
+            assertThat(moved.at("/classId").asText()).isEqualTo(classB);
+            assertThat(moved.at("/status").asText()).isEqualTo("ACTIVE");
+            assertThat(moved.at("/joinedAt").asText()).isEqualTo("2027-02-01");
+            assertThat(moved.at("/transferredFromId").asText()).isEqualTo(old);
+            assertThat(moved.at("/discountPercent").asInt()).isEqualTo(10);
+
+            JsonNode history = result(send(get("/admin/students/" + student + "/enrollments"), adminToken, null));
+            assertThat(history).hasSize(2);
+            JsonNode oldRow = StreamSupport.stream(history.spliterator(), false)
+                    .filter(e -> e.at("/id").asText().equals(old)).findFirst().orElseThrow();
+            assertThat(oldRow.at("/classId").asText()).isEqualTo(classA);
+            assertThat(oldRow.at("/status").asText()).isEqualTo("LEFT");
+            assertThat(oldRow.at("/joinedAt").asText()).isEqualTo("2027-01-04");
+            assertThat(oldRow.at("/leftAt").asText()).isEqualTo("2027-02-01");
+
+            // Class A's current list no longer has the student; its history still does.
+            assertThat(result(send(get("/admin/classes/" + classA + "/students"), adminToken, null))).isEmpty();
+            assertThat(result(send(get("/admin/classes/" + classA + "/students?history=true"), adminToken, null)))
+                    .hasSize(1);
+            send(get("/admin/classes/" + classA), adminToken, null).andExpect(jsonPath("$.result.enrolledCount").value(0));
+            send(get("/admin/classes/" + classB), adminToken, null).andExpect(jsonPath("$.result.enrolledCount").value(1));
+
+            // The ended enrollment can't be transferred or ended again.
+            send(post("/admin/enrollments/" + old + "/transfer"), adminToken, Map.of("toClassId", classB))
+                    .andExpect(jsonPath("$.code").value(1043));
+        }
+
+        @Test
+        void transferIntoAFullClassIsRefusedAndChangesNothing() throws Exception {
+            String teacher = createTeacher("0901000001", math).id;
+            String classA = createClass("Toán 9A", math, teacher, room1, 20, slots(MON_WED_FRI, "18:00", "19:30"));
+            String classB = createClass("Toán 9B", math, teacher, room1, 1, slots(List.of(3), "18:00", "19:30"));
+            enroll(createStudent("Bình"), classB);
+            String old = enroll(createStudent("An"), classA);
+
+            send(post("/admin/enrollments/" + old + "/transfer"), adminToken, Map.of("toClassId", classB))
+                    .andExpect(jsonPath("$.code").value(1032));
+            assertThat(enrollmentRepository.findById(old).orElseThrow().getStatus().name()).isEqualTo("ACTIVE");
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    @Nested
+    @DisplayName("4. Teacher A can't read teacher B's classes or students")
+    class TeacherScope {
+
+        @Test
+        void teacherSeesOnlyOwnClassesAndStudents() throws Exception {
+            NewTeacher a = createTeacher("0901000001", math);
+            NewTeacher b = createTeacher("0901000002", math);
+            String classA = createClass("Toán 9A", math, a.id, room1, 20, slots(MON_WED_FRI, "18:00", "19:30"));
+            String classB = createClass("Toán 9B", math, b.id, room2, 20, slots(MON_WED_FRI, "18:00", "19:30"));
+            String studentA = createStudent("An");
+            String studentB = createStudent("Bình");
+            String enrollmentA = enroll(studentA, classA);
+            send(put("/admin/enrollments/" + enrollmentA + "/discount"), adminToken, Map.of("discountPercent", 15))
+                    .andExpect(status().isOk());
+            enroll(studentB, classB);
+            String tokenA = teacherToken(a.username);
+
+            JsonNode mine = result(send(get("/teacher/classes"), tokenA, null).andExpect(status().isOk()));
+            assertThat(mine).hasSize(1);
+            assertThat(mine.at("/0/id").asText()).isEqualTo(classA);
+
+            JsonNode students = result(send(get("/teacher/classes/" + classA + "/students"), tokenA, null)
+                    .andExpect(status().isOk()));
+            assertThat(students).hasSize(1);
+            assertThat(students.at("/0/studentId").asText()).isEqualTo(studentA);
+            // Teachers never see fees or discounts.
+            assertThat(students.at("/0").has("discountPercent")).isFalse();
+
+            send(get("/teacher/classes/" + classB), tokenA, null)
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value(1006));
+            send(get("/teacher/classes/" + classB + "/students"), tokenA, null)
+                    .andExpect(status().isForbidden());
+            // An id that doesn't exist answers the same way, so ids can't be probed.
+            send(get("/teacher/classes/no-such-class/students"), tokenA, null).andExpect(status().isForbidden());
+
+            // Admin and family APIs are closed to teachers.
+            send(get("/admin/classes"), tokenA, null).andExpect(status().isForbidden());
+            send(get("/admin/students/" + studentB), tokenA, null).andExpect(status().isForbidden());
+            send(get("/family/students/" + studentB), tokenA, null).andExpect(status().isForbidden());
+        }
+
+        @Test
+        void teacherCanReadOwnProfileAndTheCatalog() throws Exception {
+            NewTeacher a = createTeacher("0901000001", math);
+            String tokenA = teacherToken(a.username);
+            send(get("/teacher/profile"), tokenA, null)
+                    .andExpect(jsonPath("$.result.id").value(a.id))
+                    .andExpect(jsonPath("$.result.subjects[0].name").value("Toán"));
+            send(get("/teacher/subjects"), tokenA, null).andExpect(jsonPath("$.result.length()").value(2));
+            send(get("/teacher/rooms"), tokenA, null).andExpect(jsonPath("$.result.length()").value(2));
+            send(post("/admin/subjects"), tokenA, Map.of("name", "Hóa")).andExpect(status().isForbidden());
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    @Nested
+    @DisplayName("5. A FAMILY account linked to 2 students sees both and no other student")
+    class FamilyScope {
+
+        @Test
+        void familySeesOnlyLinkedStudents() throws Exception {
+            NewTeacher teacher = createTeacher("0901000001", math);
+            String clazz = createClass("Toán 9A", math, teacher.id, room1, 20, slots(MON_WED_FRI, "18:00", "19:30"));
+            String other = createClass("Toán 9B", math, teacher.id, room1, 20, slots(List.of(3), "18:00", "19:30"));
+            String first = createStudent("An", "0912345678");
+            String second = createStudent("Bảo", "0912 345 678");
+            String stranger = createStudent("Chi", "0987654321");
+            enroll(first, clazz);
+            enroll(stranger, other);
+
+            // The first child gets a new account with the parent phone as username...
+            JsonNode account = result(send(post("/admin/students/" + first + "/accounts/new"), adminToken, Map.of())
+                    .andExpect(status().isOk()));
+            assertThat(account.at("/user/username").asText()).isEqualTo("0912345678");
+            assertThat(account.at("/user/role").asText()).isEqualTo("FAMILY");
+            String userId = account.at("/user/id").asText();
+            // ...and the sibling finds that account by the same phone instead of creating another one.
+            JsonNode suggestions = result(send(get("/admin/students/" + second + "/account-suggestions"), adminToken, null));
+            assertThat(suggestions).hasSize(1);
+            assertThat(suggestions.at("/0/id").asText()).isEqualTo(userId);
+            send(post("/admin/students/" + second + "/accounts/new"), adminToken, Map.of())
+                    .andExpect(jsonPath("$.code").value(1001));
+            send(post("/admin/students/" + second + "/accounts"), adminToken, Map.of("userId", userId))
+                    .andExpect(status().isOk());
+            send(post("/admin/students/" + second + "/accounts"), adminToken, Map.of("userId", userId))
+                    .andExpect(jsonPath("$.code").value(1047));
+
+            String token = familyToken("0912345678");
+            JsonNode children = result(send(get("/family/students"), token, null).andExpect(status().isOk()));
+            assertThat(children).hasSize(2);
+            assertThat(List.of(children.at("/0/id").asText(), children.at("/1/id").asText()))
+                    .containsExactlyInAnyOrder(first, second);
+            assertThat(children.at("/0").has("note")).isFalse();
+
+            JsonNode classes = result(send(get("/family/students/" + first + "/classes"), token, null)
+                    .andExpect(status().isOk()));
+            assertThat(classes).hasSize(1);
+            assertThat(classes.at("/0/className").asText()).isEqualTo("Toán 9A");
+            assertThat(classes.at("/0/teacherName").asText()).isEqualTo("GV 0901000001");
+            assertThat(classes.at("/0/roomName").asText()).isEqualTo("P101");
+            assertThat(classes.at("/0/subjectName").asText()).isEqualTo("Toán");
+            assertThat(classes.at("/0/startDate").asText()).isEqualTo(START);
+            assertThat(classes.at("/0/endDate").asText()).isEqualTo(END);
+            assertThat(classes.at("/0").has("discountPercent")).isFalse();
+            send(get("/family/students/" + second), token, null).andExpect(status().isOk());
+
+            send(get("/family/students/" + stranger), token, null)
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value(1006));
+            send(get("/family/students/" + stranger + "/classes"), token, null).andExpect(status().isForbidden());
+            send(get("/teacher/classes"), token, null).andExpect(status().isForbidden());
+            send(get("/admin/students"), token, null).andExpect(status().isForbidden());
+
+            // Unlinking takes the access away at once.
+            send(delete("/admin/students/" + second + "/accounts/" + userId), adminToken, null).andExpect(status().isOk());
+            send(get("/family/students/" + second), token, null).andExpect(status().isForbidden());
+        }
+
+        @Test
+        void onlyFamilyAccountsCanBeLinked() throws Exception {
+            NewTeacher teacher = createTeacher("0901000001", math);
+            String student = createStudent("An");
+            send(post("/admin/students/" + student + "/accounts"), adminToken, Map.of("userId", teacher.userId))
+                    .andExpect(jsonPath("$.code").value(1046));
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    @Nested
+    @DisplayName("6. Every change is written to the audit log")
+    class AuditTrail {
+
+        @Test
+        void everyChangeIsAudited() throws Exception {
+            NewTeacher a = createTeacher("0901000001", math);
+            NewTeacher b = createTeacher("0901000002", math);
+            String classA = createClass("Toán 9A", math, a.id, room1, 20, slots(MON_WED_FRI, "18:00", "19:30"));
+            String classB = createClass("Toán 9B", math, b.id, room2, 20, slots(List.of(3), "18:00", "19:30"));
+            send(put("/admin/classes/" + classA), adminToken,
+                    classBody("Toán 9A (đổi tên)", math, a.id, room1, 18, slots(MON_WED_FRI, "18:00", "19:30")))
+                    .andExpect(status().isOk());
+            String student = createStudent("An");
+            send(put("/admin/students/" + student), adminToken, studentBody("An Nguyễn", null)).andExpect(status().isOk());
+            String enrollment = enroll(student, classA);
+            send(post("/admin/enrollments/" + enrollment + "/transfer"), adminToken, Map.of("toClassId", classB))
+                    .andExpect(status().isOk());
+            send(post("/admin/students/" + student + "/accounts/new"), adminToken, Map.of("username", "0933333333"))
+                    .andExpect(status().isOk());
+            send(put("/admin/subjects/" + physics), adminToken, Map.of("name", "Lý")).andExpect(status().isOk());
+            String chemistry = id(send(post("/admin/subjects"), adminToken, Map.of("name", "Hóa")));
+            send(delete("/admin/subjects/" + chemistry), adminToken, null).andExpect(status().isOk());
+            send(put("/admin/rooms/" + room2), adminToken, Map.of("name", "P102", "capacity", 25)).andExpect(status().isOk());
+            send(put("/admin/levels/" + grade9), adminToken, Map.of("name", "Lớp 9 (THCS)")).andExpect(status().isOk());
+            send(post("/admin/classes/" + classB + "/close"), adminToken, null).andExpect(status().isOk());
+
+            Set<String> rows = new HashSet<>();
+            for (AuditLog log : auditLogRepository.findAll()) {
+                rows.add(log.getTableName() + ":" + log.getAction());
+                assertThat(log.getUserId()).isNotNull();
+                assertThat(log.getCreatedAt()).isNotNull();
+            }
+            assertThat(rows).contains(
+                    "subjects:CREATE", "subjects:UPDATE", "subjects:DELETE",
+                    "levels:CREATE", "levels:UPDATE",
+                    "rooms:CREATE", "rooms:UPDATE",
+                    "users:CREATE", "teachers:CREATE",
+                    "classes:CREATE", "classes:UPDATE", "classes:CLOSE",
+                    "students:CREATE", "students:UPDATE",
+                    "enrollments:CREATE", "enrollments:UPDATE",
+                    "account_students:LINK");
+
+            // Old and new values are recorded: the class rename shows both names.
+            AuditLog rename = auditLogRepository.findAll().stream()
+                    .filter(l -> l.getTableName().equals("classes") && l.getAction().equals("UPDATE")
+                            && l.getRecordId().equals(classA))
+                    .findFirst().orElseThrow();
+            assertThat(json(rename.getOldValue()).at("/name").asText()).isEqualTo("Toán 9A");
+            assertThat(json(rename.getNewValue()).at("/name").asText()).isEqualTo("Toán 9A (đổi tên)");
+            assertThat(json(rename.getNewValue()).at("/maxStudents").asInt()).isEqualTo(18);
+        }
+
+        @Test
+        void teacherWhoStopsNeedsAReplacementForOpenClasses() throws Exception {
+            NewTeacher a = createTeacher("0901000001", math);
+            NewTeacher b = createTeacher("0901000002", math);
+            NewTeacher busy = createTeacher("0901000003", math);
+            String classA = createClass("Toán 9A", math, a.id, room1, 20, slots(MON_WED_FRI, "18:00", "19:30"));
+            createClass("Toán 9C", math, busy.id, room2, 20, slots(List.of(2), "18:00", "19:30"));
+
+            send(post("/admin/teachers/" + a.id + "/deactivate"), adminToken, Map.of())
+                    .andExpect(jsonPath("$.code").value(1044))
+                    .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("Toán 9A")));
+            // The replacement must be free at those times (BR-04).
+            send(post("/admin/teachers/" + a.id + "/deactivate"), adminToken,
+                    Map.of("replacements", Map.of(classA, busy.id)))
+                    .andExpect(jsonPath("$.code").value(1030));
+
+            send(post("/admin/teachers/" + a.id + "/deactivate"), adminToken,
+                    Map.of("replacements", Map.of(classA, b.id)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.result.status").value("INACTIVE"))
+                    .andExpect(jsonPath("$.result.accountStatus").value("LOCKED"));
+            send(get("/admin/classes/" + classA), adminToken, null)
+                    .andExpect(jsonPath("$.result.teacher.id").value(b.id));
+            User lockedUser = userRepository.findByUsername(a.username).orElseThrow();
+            lockedUser.setPasswordHash(passwordEncoder.encode(PASSWORD));
+            userRepository.save(lockedUser);
+            login(a.username, PASSWORD).andExpect(jsonPath("$.code").value(1010));
+            assertThat(teacherRepository.count()).isEqualTo(3); // kept, not deleted (BR-14)
+
+            Set<String> rows = new HashSet<>();
+            auditLogRepository.findAll().forEach(l -> rows.add(l.getTableName() + ":" + l.getAction()));
+            assertThat(rows).contains("teachers:DEACTIVATE", "users:LOCK", "classes:UPDATE");
+
+            // An inactive teacher can't get a new class.
+            send(post("/admin/classes"), adminToken,
+                    classBody("Toán 9D", math, a.id, room1, 20, slots(List.of(7), "08:00", "09:30")))
+                    .andExpect(jsonPath("$.code").value(1040));
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    @Nested
+    @DisplayName("Admin lists and searches")
+    class Listing {
+
+        @Test
+        void studentSearchByNameCodeOrPhone() throws Exception {
+            createStudent("Nguyễn An", "0912345678");
+            createStudent("Trần Bình", "0987654321");
+            send(get("/admin/students?q=bình"), adminToken, null)
+                    .andExpect(jsonPath("$.result.totalElements").value(1))
+                    .andExpect(jsonPath("$.result.items[0].code").value("HS00002"));
+            send(get("/admin/students?q=hs00001"), adminToken, null)
+                    .andExpect(jsonPath("$.result.items[0].fullName").value("Nguyễn An"));
+            send(get("/admin/students").param("q", "0912 345"), adminToken, null)
+                    .andExpect(jsonPath("$.result.totalElements").value(1));
+        }
+
+        @Test
+        void timetableByRoomAndTeacher() throws Exception {
+            String teacherA = createTeacher("0901000001", math).id;
+            String teacherB = createTeacher("0901000002", math).id;
+            createClass("Toán 9A", math, teacherA, room1, 20, slots(MON_WED_FRI, "18:00", "19:30"));
+            createClass("Toán 9B", math, teacherB, room2, 20, slots(List.of(3), "18:00", "19:30"));
+            assertThat(result(send(get("/admin/timetable"), adminToken, null))).hasSize(4);
+            assertThat(result(send(get("/admin/timetable?roomId=" + room1), adminToken, null))).hasSize(3);
+            assertThat(result(send(get("/admin/timetable?teacherId=" + teacherB), adminToken, null))).hasSize(1);
+        }
+
+        @Test
+        void usedCatalogRowsCantBeDeleted() throws Exception {
+            String teacher = createTeacher("0901000001", math).id;
+            createClass("Toán 9A", math, teacher, room1, 20, slots(MON_WED_FRI, "18:00", "19:30"));
+            send(delete("/admin/subjects/" + math), adminToken, null).andExpect(jsonPath("$.code").value(1029));
+            send(delete("/admin/rooms/" + room1), adminToken, null).andExpect(jsonPath("$.code").value(1029));
+            send(delete("/admin/levels/" + grade9), adminToken, null).andExpect(jsonPath("$.code").value(1029));
+            send(put("/admin/rooms/" + room1), adminToken, Map.of("name", "P101", "capacity", 10))
+                    .andExpect(jsonPath("$.code").value(1048));
+            send(post("/admin/subjects"), adminToken, Map.of("name", "toán")).andExpect(jsonPath("$.code").value(1028));
+        }
+    }
+
+    // ----- helpers -----
+
+    record NewTeacher(String id, String userId, String username) {
+    }
+
+    private NewTeacher createTeacher(String phone, String subjectId) throws Exception {
+        JsonNode created = result(send(post("/admin/teachers"), adminToken,
+                Map.of("fullName", "GV " + phone, "phone", phone, "type", "PART_TIME", "subjectIds", List.of(subjectId)))
+                .andExpect(status().isOk()));
+        assertThat(created.at("/temporaryPassword").asText()).isNotBlank();
+        return new NewTeacher(created.at("/teacher/id").asText(), created.at("/teacher/userId").asText(),
+                created.at("/teacher/username").asText());
+    }
+
+    private String createClass(String name, String subject, String teacher, String room, int max,
+                               List<Map<String, Object>> slots) throws Exception {
+        return result(send(post("/admin/classes"), adminToken, classBody(name, subject, teacher, room, max, slots))
+                .andExpect(status().isOk())).at("/id").asText();
+    }
+
+    private Map<String, Object> classBody(String name, String subject, String teacher, String room, int max,
+                                          List<Map<String, Object>> slots) {
+        return classBody(name, subject, teacher, room, max, slots, START, END);
+    }
+
+    private Map<String, Object> classBody(String name, String subject, String teacher, String room, int max,
+                                          List<Map<String, Object>> slots, String start, String end) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("name", name);
+        body.put("subjectId", subject);
+        body.put("levelId", grade9);
+        body.put("teacherId", teacher);
+        body.put("roomId", room);
+        body.put("startDate", start);
+        body.put("endDate", end);
+        body.put("maxStudents", max);
+        body.put("schedules", slots);
+        return body;
+    }
+
+    private static List<Map<String, Object>> slots(List<Integer> weekdays, String start, String end) {
+        return weekdays.stream()
+                .map(day -> Map.<String, Object>of("weekday", day, "startTime", start, "endTime", end))
+                .toList();
+    }
+
+    private String createStudent(String name) throws Exception {
+        return createStudent(name, null);
+    }
+
+    private String createStudent(String name, String parentPhone) throws Exception {
+        Map<String, Object> body = new HashMap<>(studentBody(name, null));
+        if (parentPhone != null) {
+            body.put("parentPhone", parentPhone.replace(" ", ""));
+        }
+        return id(send(post("/admin/students"), adminToken, body));
+    }
+
+    private static Map<String, Object> studentBody(String name, String status) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("fullName", name);
+        body.put("school", "THCS Lê Lợi");
+        body.put("schoolGrade", "9");
+        body.put("parentName", "PH " + name);
+        body.put("note", "ghi chú nội bộ");
+        if (status != null) {
+            body.put("status", status);
+        }
+        return body;
+    }
+
+    private String enroll(String student, String clazz) throws Exception {
+        return result(send(post("/admin/enrollments"), adminToken, Map.of("studentId", student, "classId", clazz))
+                .andExpect(status().isOk())).at("/id").asText();
+    }
+
+    /** Gives the account a known password and skips the forced change, then logs in. */
+    private String teacherToken(String username) throws Exception {
+        return knownPasswordToken(username);
+    }
+
+    private String familyToken(String username) throws Exception {
+        return knownPasswordToken(username);
+    }
+
+    private String knownPasswordToken(String username) throws Exception {
+        User user = userRepository.findByUsername(username).orElseThrow();
+        user.setPasswordHash(passwordEncoder.encode(PASSWORD));
+        user.setMustChangePassword(false);
+        userRepository.save(user);
+        return loginToken(username, PASSWORD);
+    }
+
+    private String id(ResultActions actions) throws Exception {
+        return result(actions.andExpect(status().isOk())).at("/id").asText();
+    }
+
+    private ResultActions login(String username, String password) throws Exception {
+        return send(post("/auth/login"), null, Map.of("username", username, "password", password));
+    }
+
+    private String loginToken(String username, String password) throws Exception {
+        return result(login(username, password).andExpect(status().isOk())).at("/token").asText();
+    }
+
+    private ResultActions send(MockHttpServletRequestBuilder request, String token, Object body) throws Exception {
+        if (token != null) {
+            request.header(AUTHORIZATION, "Bearer " + token);
+        }
+        if (body != null) {
+            request.contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(body));
+        }
+        return mockMvc.perform(request);
+    }
+
+    private JsonNode result(ResultActions actions) throws Exception {
+        return objectMapper.readTree(actions.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .get("result");
+    }
+
+    private JsonNode json(String value) throws Exception {
+        return objectMapper.readTree(value);
+    }
+}

@@ -30,7 +30,40 @@ const MESSAGES: Record<number, string> = {
   1018: 'Vui lòng chọn vai trò.',
   1019: 'Bạn không thể tự khóa tài khoản của mình.',
   1020: 'Vui lòng nhập đủ thông tin bắt buộc.',
+  1021: 'Không tìm thấy môn học.',
+  1022: 'Không tìm thấy cấp độ.',
+  1023: 'Không tìm thấy phòng học.',
+  1024: 'Không tìm thấy giáo viên.',
+  1025: 'Không tìm thấy học sinh.',
+  1026: 'Không tìm thấy lớp học.',
+  1027: 'Không tìm thấy ghi danh.',
+  1028: 'Tên này đã được dùng.',
+  1029: 'Không xóa được vì đang có lớp học hoặc giáo viên dùng mục này.',
+  1030: 'Giáo viên đã có lớp khác vào giờ này.',
+  1031: 'Phòng đã có lớp khác vào giờ này.',
+  1032: 'Lớp đã đủ sĩ số.',
+  1033: 'Học sinh đã có lớp khác trùng giờ.',
+  1034: 'Học sinh đã ở trong lớp này.',
+  1035: 'Lớp đã đóng.',
+  1036: 'Ngày kết thúc không được trước ngày bắt đầu.',
+  1037: 'Lịch học không hợp lệ: mỗi buổi phải kết thúc sau khi bắt đầu và các buổi của lớp không được chồng nhau.',
+  1038: 'Sĩ số tối đa lớn hơn sức chứa của phòng.',
+  1039: 'Sĩ số tối đa nhỏ hơn số học sinh đang học trong lớp.',
+  1040: 'Giáo viên đã ngừng cộng tác.',
+  1041: 'Giáo viên này không dạy môn của lớp.',
+  1042: 'Học sinh đã ngừng học.',
+  1043: 'Không thể thực hiện thao tác này ở trạng thái ghi danh hiện tại.',
+  1044: 'Cần chọn giáo viên thay thế cho mọi lớp chưa đóng.',
+  1045: 'Học sinh vẫn đang học một lớp. Hãy cho nghỉ học ở các lớp trước.',
+  1046: 'Chỉ gắn được tài khoản gia đình với học sinh.',
+  1047: 'Tài khoản đã được gắn với học sinh này.',
+  1048: 'Sức chứa mới nhỏ hơn sĩ số tối đa của một lớp đang mở trong phòng.',
+  1049: 'Cần nhập số điện thoại hoặc email.',
+  1050: 'Giá trị nằm ngoài khoảng cho phép.',
 };
+
+/** BR-03 / BR-04 clashes, a full class, a missing replacement teacher. */
+const DETAILED_CODES = new Set([1030, 1031, 1032, 1033, 1044]);
 
 export function errorCode(error: unknown): number | undefined {
   if (error instanceof AxiosError) {
@@ -42,6 +75,11 @@ export function errorCode(error: unknown): number | undefined {
 /** A Vietnamese message for an API error; falls back to the server's message. */
 export function errorMessage(error: unknown): string {
   const code = errorCode(error);
+  // The server writes these in Vietnamese with the details (which class, which day and time): show them as they are.
+  if (code !== undefined && DETAILED_CODES.has(code) && error instanceof AxiosError) {
+    const message = (error.response?.data as ApiResponse<unknown> | undefined)?.message;
+    if (message) return message;
+  }
   if (code !== undefined && MESSAGES[code]) {
     // The password length is configurable, so keep the server's number in that message.
     if (code === 1003 && error instanceof AxiosError) {

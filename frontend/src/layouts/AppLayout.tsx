@@ -8,11 +8,16 @@ import { ROLE_LABELS } from '../auth/roles';
 const MENUS: Record<Role, { key: string; label: string }[]> = {
   ADMIN: [
     { key: '/admin', label: 'Tổng quan' },
+    { key: '/admin/classes', label: 'Lớp học' },
+    { key: '/admin/students', label: 'Học sinh' },
+    { key: '/admin/teachers', label: 'Giáo viên' },
+    { key: '/admin/timetable', label: 'Lịch tổng' },
+    { key: '/admin/catalog', label: 'Danh mục' },
     { key: '/admin/users', label: 'Tài khoản' },
     { key: '/admin/audit-logs', label: 'Nhật ký hệ thống' },
   ],
-  TEACHER: [{ key: '/teacher', label: 'Trang chủ' }],
-  FAMILY: [{ key: '/family', label: 'Trang chủ' }],
+  TEACHER: [{ key: '/teacher', label: 'Lớp của tôi' }],
+  FAMILY: [{ key: '/family', label: 'Lớp đang học' }],
 };
 
 const COMMON = [

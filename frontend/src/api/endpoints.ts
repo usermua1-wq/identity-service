@@ -1,5 +1,32 @@
 import { api, unwrap } from './client';
-import type { AuditLog, ContactInfo, LoginResult, Page, Role, User, UserCredential, UserStatus } from './types';
+import type {
+  AuditLog,
+  ClassInfo,
+  ClassInput,
+  ClassStatus,
+  ClassStudent,
+  ContactInfo,
+  Enrollment,
+  Level,
+  LoginResult,
+  Page,
+  Role,
+  Room,
+  ScheduleEntry,
+  Student,
+  StudentClass,
+  StudentInput,
+  StudentProfile,
+  StudentStatus,
+  Subject,
+  Teacher,
+  TeacherCredential,
+  TeacherInput,
+  TeacherStatus,
+  User,
+  UserCredential,
+  UserStatus,
+} from './types';
 
 export const authApi = {
   login: (username: string, password: string) =>
@@ -44,4 +71,108 @@ export interface AuditFilter {
 export const auditApi = {
   list: (filter: AuditFilter) => unwrap<Page<AuditLog>>(api.get('/admin/audit-logs', { params: filter })),
   tables: () => unwrap<string[]>(api.get('/admin/audit-logs/tables')),
+};
+
+// ----- Phase 2 -----
+
+export const catalogApi = {
+  subjects: () => unwrap<Subject[]>(api.get('/admin/subjects')),
+  createSubject: (name: string) => unwrap<Subject>(api.post('/admin/subjects', { name })),
+  updateSubject: (id: string, name: string) => unwrap<Subject>(api.put(`/admin/subjects/${id}`, { name })),
+  deleteSubject: (id: string) => unwrap<void>(api.delete(`/admin/subjects/${id}`)),
+  levels: () => unwrap<Level[]>(api.get('/admin/levels')),
+  createLevel: (name: string) => unwrap<Level>(api.post('/admin/levels', { name })),
+  updateLevel: (id: string, name: string) => unwrap<Level>(api.put(`/admin/levels/${id}`, { name })),
+  deleteLevel: (id: string) => unwrap<void>(api.delete(`/admin/levels/${id}`)),
+  rooms: () => unwrap<Room[]>(api.get('/admin/rooms')),
+  createRoom: (body: { name: string; capacity: number }) => unwrap<Room>(api.post('/admin/rooms', body)),
+  updateRoom: (id: string, body: { name: string; capacity: number }) => unwrap<Room>(api.put(`/admin/rooms/${id}`, body)),
+  deleteRoom: (id: string) => unwrap<void>(api.delete(`/admin/rooms/${id}`)),
+};
+
+export interface TeacherFilter {
+  q?: string;
+  status?: TeacherStatus;
+  subjectId?: string;
+  page?: number;
+  size?: number;
+}
+
+export const teachersApi = {
+  list: (filter: TeacherFilter) => unwrap<Page<Teacher>>(api.get('/admin/teachers', { params: filter })),
+  get: (id: string) => unwrap<Teacher>(api.get(`/admin/teachers/${id}`)),
+  create: (body: TeacherInput) => unwrap<TeacherCredential>(api.post('/admin/teachers', body)),
+  update: (id: string, body: TeacherInput) => unwrap<Teacher>(api.put(`/admin/teachers/${id}`, body)),
+  /** replacements: class id → id of the teacher who takes the class over. */
+  deactivate: (id: string, replacements: Record<string, string>) =>
+    unwrap<Teacher>(api.post(`/admin/teachers/${id}/deactivate`, { replacements })),
+  activate: (id: string) => unwrap<Teacher>(api.post(`/admin/teachers/${id}/activate`)),
+};
+
+export interface StudentFilter {
+  q?: string;
+  status?: StudentStatus;
+  page?: number;
+  size?: number;
+}
+
+export const studentsApi = {
+  list: (filter: StudentFilter) => unwrap<Page<Student>>(api.get('/admin/students', { params: filter })),
+  get: (id: string) => unwrap<Student>(api.get(`/admin/students/${id}`)),
+  create: (body: StudentInput) => unwrap<Student>(api.post('/admin/students', body)),
+  update: (id: string, body: StudentInput) => unwrap<Student>(api.put(`/admin/students/${id}`, body)),
+  enrollments: (id: string) => unwrap<Enrollment[]>(api.get(`/admin/students/${id}/enrollments`)),
+  accounts: (id: string) => unwrap<User[]>(api.get(`/admin/students/${id}/accounts`)),
+  accountSuggestions: (id: string) => unwrap<User[]>(api.get(`/admin/students/${id}/account-suggestions`)),
+  linkAccount: (id: string, userId: string) => unwrap<User>(api.post(`/admin/students/${id}/accounts`, { userId })),
+  createAccount: (id: string, body: { username?: string; fullName?: string }) =>
+    unwrap<UserCredential>(api.post(`/admin/students/${id}/accounts/new`, body)),
+  unlinkAccount: (id: string, userId: string) => unwrap<void>(api.delete(`/admin/students/${id}/accounts/${userId}`)),
+};
+
+export interface ClassFilter {
+  q?: string;
+  status?: ClassStatus;
+  teacherId?: string;
+  roomId?: string;
+  subjectId?: string;
+  page?: number;
+  size?: number;
+}
+
+export const classesApi = {
+  list: (filter: ClassFilter) => unwrap<Page<ClassInfo>>(api.get('/admin/classes', { params: filter })),
+  get: (id: string) => unwrap<ClassInfo>(api.get(`/admin/classes/${id}`)),
+  create: (body: ClassInput) => unwrap<ClassInfo>(api.post('/admin/classes', body)),
+  update: (id: string, body: ClassInput) => unwrap<ClassInfo>(api.put(`/admin/classes/${id}`, body)),
+  close: (id: string) => unwrap<ClassInfo>(api.post(`/admin/classes/${id}/close`)),
+  students: (id: string, history = false) =>
+    unwrap<Enrollment[]>(api.get(`/admin/classes/${id}/students`, { params: { history } })),
+  timetable: (filter: { roomId?: string; teacherId?: string }) =>
+    unwrap<ScheduleEntry[]>(api.get('/admin/timetable', { params: filter })),
+};
+
+export const enrollmentsApi = {
+  enroll: (body: { studentId: string; classId: string; trial?: boolean; joinedAt?: string; discountPercent?: number }) =>
+    unwrap<Enrollment>(api.post('/admin/enrollments', body)),
+  activate: (id: string) => unwrap<Enrollment>(api.post(`/admin/enrollments/${id}/activate`)),
+  hold: (id: string) => unwrap<Enrollment>(api.post(`/admin/enrollments/${id}/hold`)),
+  resume: (id: string) => unwrap<Enrollment>(api.post(`/admin/enrollments/${id}/resume`)),
+  leave: (id: string, date?: string) => unwrap<Enrollment>(api.post(`/admin/enrollments/${id}/leave`, { date })),
+  transfer: (id: string, toClassId: string, date?: string) =>
+    unwrap<Enrollment>(api.post(`/admin/enrollments/${id}/transfer`, { toClassId, date })),
+  discount: (id: string, discountPercent: number) =>
+    unwrap<Enrollment>(api.put(`/admin/enrollments/${id}/discount`, { discountPercent })),
+};
+
+export const teacherPortalApi = {
+  profile: () => unwrap<Teacher>(api.get('/teacher/profile')),
+  classes: () => unwrap<ClassInfo[]>(api.get('/teacher/classes')),
+  getClass: (id: string) => unwrap<ClassInfo>(api.get(`/teacher/classes/${id}`)),
+  students: (id: string) => unwrap<ClassStudent[]>(api.get(`/teacher/classes/${id}/students`)),
+};
+
+export const familyApi = {
+  students: () => unwrap<StudentProfile[]>(api.get('/family/students')),
+  classes: (studentId: string) => unwrap<StudentClass[]>(api.get(`/family/students/${studentId}/classes`)),
 };
