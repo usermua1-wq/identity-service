@@ -21,7 +21,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.beans.factory.config.AutowireCapableBeanFactory;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -87,6 +89,8 @@ class Phase2AcceptanceTest {
     @Autowired SchoolRepository schoolRepository;
     String leLoiSchool;
     @Autowired RoomRepository roomRepository;
+    @Autowired AutowireCapableBeanFactory beanFactory;
+    @Autowired PlatformTransactionManager transactionManager;
 
     String adminToken;
     String math;
@@ -778,12 +782,9 @@ class Phase2AcceptanceTest {
         @Test
         void demoDataFillsTheCatalogsAndGradesOnceOnly() throws Exception {
             DemoDataSeeder seeder = new DemoDataSeeder();
-            ReflectionTestUtils.setField(seeder, "schoolRepository", schoolRepository);
-            ReflectionTestUtils.setField(seeder, "levelRepository", levelRepository);
-            ReflectionTestUtils.setField(seeder, "subjectRepository", subjectRepository);
-            ReflectionTestUtils.setField(seeder, "studentRepository", studentRepository);
-            ReflectionTestUtils.setField(seeder, "clock", clock);
-            seeder.run(null);
+            beanFactory.autowireBean(seeder);
+            TransactionTemplate tx = new TransactionTemplate(transactionManager);
+            tx.executeWithoutResult(status -> seeder.run(null));
 
             long students = studentRepository.count();
             assertThat(students).isBetween(70L, 119L);
@@ -797,10 +798,26 @@ class Phase2AcceptanceTest {
                     .andExpect(jsonPath("$.result.totalElements").value(stats.at("/grades/4/count").asLong()
                             + stats.at("/grades/5/count").asLong() + stats.at("/grades/6/count").asLong()));
 
-            seeder.run(null);
+            // Teachers and classes: no clash, each new class has students of its level and upcoming sessions.
+            assertThat(teacherRepository.count()).isEqualTo(8);
+            assertThat(classRepository.count()).isEqualTo(16);
+            long enrollments = enrollmentRepository.count();
+            assertThat(enrollments).isGreaterThan(80);
+            tx.executeWithoutResult(status -> assertThat(enrollmentRepository.findAll())
+                    .allMatch(e -> e.getStudent().getLevel().getId().equals(e.getClazz().getLevel().getId())));
+            assertThat(sessionRepository.count()).isPositive();
+            String teacherToken = loginToken("0903000001", "Teacher@123");
+            send(get("/teacher/classes"), teacherToken, null)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.result.length()").value(3));
+
+            tx.executeWithoutResult(status -> seeder.run(null));
             assertThat(studentRepository.count()).isEqualTo(students);
             assertThat(levelRepository.count()).isEqualTo(9);
             assertThat(subjectRepository.count()).isEqualTo(27);
+            assertThat(teacherRepository.count()).isEqualTo(8);
+            assertThat(classRepository.count()).isEqualTo(16);
+            assertThat(enrollmentRepository.count()).isEqualTo(enrollments);
         }
 
         /** Levels come back with numbers in number order, so "Lớp 6" is before "Lớp 10". */
