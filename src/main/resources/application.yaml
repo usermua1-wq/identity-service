@@ -76,3 +76,5 @@ app:
   init:
     admin-username: admin     # tài khoản ADMIN đầu tiên, tạo khi chưa có ADMIN nào
     admin-password: admin     # bắt buộc đổi ở lần đăng nhập đầu
+  demo-data:
+    enabled: true             # máy dev: lúc khởi động tự thêm dữ liệu mẫu còn thiếu (trường, cấp độ, môn, học sinh lớp 6–12); tắt trên máy thật

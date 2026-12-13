@@ -5,6 +5,8 @@ import com.devteria.identity_service.entity.User;
 import com.devteria.identity_service.enums.Role;
 import com.devteria.identity_service.enums.UserStatus;
 import com.devteria.identity_service.repository.*;
+import com.devteria.identity_service.configuration.DemoDataSeeder;
+import com.devteria.identity_service.enums.SubjectGrade;
 import com.devteria.identity_service.util.MutableClock;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -19,6 +21,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -769,6 +772,35 @@ class Phase2AcceptanceTest {
                     .andExpect(jsonPath("$.result.items[1].fullName").value("Chi"));
             send(get("/admin/students?levelGrade=THCS"), adminToken, null)
                     .andExpect(jsonPath("$.result.totalElements").value(1));
+        }
+
+        /** The dev demo data (app.demo-data.enabled, off in tests) only adds what is missing, so a second run adds nothing. */
+        @Test
+        void demoDataFillsTheCatalogsAndGradesOnceOnly() throws Exception {
+            DemoDataSeeder seeder = new DemoDataSeeder();
+            ReflectionTestUtils.setField(seeder, "schoolRepository", schoolRepository);
+            ReflectionTestUtils.setField(seeder, "levelRepository", levelRepository);
+            ReflectionTestUtils.setField(seeder, "subjectRepository", subjectRepository);
+            ReflectionTestUtils.setField(seeder, "studentRepository", studentRepository);
+            ReflectionTestUtils.setField(seeder, "clock", clock);
+            seeder.run(null);
+
+            long students = studentRepository.count();
+            assertThat(students).isBetween(70L, 119L);
+            assertThat(levelRepository.count()).isEqualTo(9); // the existing "Lớp 9" is reused
+            assertThat(levelRepository.findById(grade9).orElseThrow().getGrade()).isEqualTo(SubjectGrade.THCS);
+            assertThat(subjectRepository.findAll()).filteredOn(s -> s.getGrade() == SubjectGrade.THPT).hasSize(15);
+            assertThat(schoolRepository.count()).isEqualTo(2);
+            JsonNode stats = result(send(get("/admin/dashboard/students-by-grade"), adminToken, null));
+            stats.at("/grades").forEach(g -> assertThat(g.at("/count").asLong()).isBetween(10L, 17L));
+            send(get("/admin/students?levelGrade=THPT&size=1"), adminToken, null)
+                    .andExpect(jsonPath("$.result.totalElements").value(stats.at("/grades/4/count").asLong()
+                            + stats.at("/grades/5/count").asLong() + stats.at("/grades/6/count").asLong()));
+
+            seeder.run(null);
+            assertThat(studentRepository.count()).isEqualTo(students);
+            assertThat(levelRepository.count()).isEqualTo(9);
+            assertThat(subjectRepository.count()).isEqualTo(27);
         }
 
         /** Levels come back with numbers in number order, so "Lớp 6" is before "Lớp 10". */

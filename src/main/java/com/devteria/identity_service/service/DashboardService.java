@@ -45,7 +45,7 @@ public class DashboardService {
         return new GradeStatsDTO(total, grades, other);
     }
 
-    static Integer gradeOf(String schoolGrade) {
+    public static Integer gradeOf(String schoolGrade) {
         if (schoolGrade == null) return null;
         Matcher m = NUMBER.matcher(schoolGrade);
         if (!m.find() || m.group().length() > 2) return null;
