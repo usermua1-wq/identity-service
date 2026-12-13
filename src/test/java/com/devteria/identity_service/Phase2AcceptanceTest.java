@@ -81,6 +81,8 @@ class Phase2AcceptanceTest {
     @Autowired StudentRepository studentRepository;
     @Autowired SubjectRepository subjectRepository;
     @Autowired LevelRepository levelRepository;
+    @Autowired SchoolRepository schoolRepository;
+    String leLoiSchool;
     @Autowired RoomRepository roomRepository;
 
     String adminToken;
@@ -104,6 +106,7 @@ class Phase2AcceptanceTest {
         math = id(send(post("/admin/subjects"), adminToken, Map.of("name", "Toán")));
         physics = id(send(post("/admin/subjects"), adminToken, Map.of("name", "Vật lý")));
         grade9 = id(send(post("/admin/levels"), adminToken, Map.of("name", "Lớp 9")));
+        leLoiSchool = id(send(post("/admin/schools"), adminToken, Map.of("name", "THCS Lê Lợi")));
         room1 = id(send(post("/admin/rooms"), adminToken, Map.of("name", "P101", "capacity", 20)));
         room2 = id(send(post("/admin/rooms"), adminToken, Map.of("name", "P102", "capacity", 20)));
     }
@@ -136,6 +139,7 @@ class Phase2AcceptanceTest {
         studentRepository.deleteAll();
         subjectRepository.deleteAll();
         levelRepository.deleteAll();
+        schoolRepository.deleteAll();
         roomRepository.deleteAll();
         auditLogRepository.deleteAll();
         invalidatedTokenRepository.deleteAll();
@@ -642,6 +646,165 @@ class Phase2AcceptanceTest {
                     .andExpect(jsonPath("$.result.totalElements").value(1));
         }
 
+        /** Not in the spec: a student's level, to offer only that level's students when enrolling (2026-12-13). */
+        @Test
+        void studentLevelIsOptionalFiltersTheListAndKeepsTheLevelInUse() throws Exception {
+            String prep10 = id(send(post("/admin/levels"), adminToken, Map.of("name", "Luyện thi vào 10")));
+            Map<String, Object> an = new HashMap<>(studentBody("Nguyễn An", null));
+            an.put("levelId", grade9);
+            JsonNode created = result(send(post("/admin/students"), adminToken, an).andExpect(status().isOk()));
+            assertThat(created.at("/level/name").asText()).isEqualTo("Lớp 9");
+            String binh = createStudent("Trần Bình");
+            assertThat(result(send(get("/admin/students/" + binh), adminToken, null)).at("/level/id").isMissingNode())
+                    .isTrue();
+
+            send(get("/admin/students?levelId=" + grade9), adminToken, null)
+                    .andExpect(jsonPath("$.result.totalElements").value(1))
+                    .andExpect(jsonPath("$.result.items[0].fullName").value("Nguyễn An"));
+            send(get("/admin/students?levelId=" + prep10), adminToken, null)
+                    .andExpect(jsonPath("$.result.totalElements").value(0));
+            send(get("/admin/students"), adminToken, null).andExpect(jsonPath("$.result.totalElements").value(2));
+
+            // A level a student uses can't be deleted; an unknown level is refused; null clears it.
+            send(delete("/admin/levels/" + grade9), adminToken, null).andExpect(jsonPath("$.code").value(1029));
+            Map<String, Object> unknown = new HashMap<>(studentBody("Trần Bình", null));
+            unknown.put("levelId", "no-such-level");
+            send(put("/admin/students/" + binh), adminToken, unknown).andExpect(jsonPath("$.code").value(1022));
+            send(put("/admin/students/" + created.at("/id").asText()), adminToken, studentBody("Nguyễn An", null))
+                    .andExpect(jsonPath("$.result.level").isEmpty());
+            send(delete("/admin/levels/" + grade9), adminToken, null).andExpect(jsonPath("$.code").value(1000));
+        }
+
+        /** Not in the spec: schools come from an Admin catalog, and the list filters by school and birth year. */
+        @Test
+        void schoolsComeFromTheCatalogAndTheListFiltersBySchoolAndBirthYear() throws Exception {
+            String tayThanh = id(send(post("/admin/schools"), adminToken, Map.of("name", "THPT Tây Thạnh")));
+            send(post("/admin/schools"), adminToken, Map.of("name", "thpt tây thạnh")).andExpect(jsonPath("$.code").value(1028));
+
+            Map<String, Object> an = new HashMap<>(studentBody("Nguyễn An", null));
+            an.put("dob", "2011-05-02");
+            JsonNode created = result(send(post("/admin/students"), adminToken, an).andExpect(status().isOk()));
+            assertThat(created.at("/schoolId").asText()).isEqualTo(leLoiSchool);
+            assertThat(created.at("/school").asText()).isEqualTo("THCS Lê Lợi");
+            Map<String, Object> son = new HashMap<>(studentBody("Phạm Sơn", null));
+            son.put("schoolId", tayThanh);
+            son.put("dob", "2008-10-03");
+            send(post("/admin/students"), adminToken, son).andExpect(status().isOk());
+            createStudent("Trần Bình"); // no date of birth
+
+            send(get("/admin/students?schoolId=" + tayThanh), adminToken, null)
+                    .andExpect(jsonPath("$.result.totalElements").value(1))
+                    .andExpect(jsonPath("$.result.items[0].fullName").value("Phạm Sơn"));
+            send(get("/admin/students?birthYear=2011"), adminToken, null)
+                    .andExpect(jsonPath("$.result.totalElements").value(1))
+                    .andExpect(jsonPath("$.result.items[0].fullName").value("Nguyễn An"));
+            send(get("/admin/students?birthYear=2011&schoolId=" + tayThanh), adminToken, null)
+                    .andExpect(jsonPath("$.result.totalElements").value(0));
+
+            // A school is required and must exist; renaming shows everywhere; a school in use can't be deleted.
+            Map<String, Object> noSchool = new HashMap<>(studentBody("Lê Chi", null));
+            noSchool.remove("schoolId");
+            send(post("/admin/students"), adminToken, noSchool).andExpect(jsonPath("$.code").value(1020));
+            noSchool.put("schoolId", "no-such-school");
+            send(post("/admin/students"), adminToken, noSchool).andExpect(jsonPath("$.code").value(1095));
+            send(put("/admin/schools/" + leLoiSchool), adminToken, Map.of("name", "THCS Lê Lợi (Q.3)"))
+                    .andExpect(status().isOk());
+            send(get("/admin/students/" + created.at("/id").asText()), adminToken, null)
+                    .andExpect(jsonPath("$.result.school").value("THCS Lê Lợi (Q.3)"));
+            send(delete("/admin/schools/" + tayThanh), adminToken, null).andExpect(jsonPath("$.code").value(1029));
+        }
+
+        /** Not in the spec: a subject has a school stage (THCS/THPT); a name is unique within its stage. */
+        @Test
+        void subjectNamesAreUniquePerGrade() throws Exception {
+            JsonNode thcs = result(send(post("/admin/subjects"), adminToken, Map.of("name", "Ngữ văn", "grade", "THCS"))
+                    .andExpect(status().isOk()));
+            assertThat(thcs.at("/grade").asText()).isEqualTo("THCS");
+            String thpt = id(send(post("/admin/subjects"), adminToken, Map.of("name", "ngữ văn", "grade", "THPT")));
+            send(post("/admin/subjects"), adminToken, Map.of("name", "NGỮ VĂN", "grade", "THCS"))
+                    .andExpect(jsonPath("$.code").value(1028));
+            send(put("/admin/subjects/" + thpt), adminToken, Map.of("name", "Ngữ văn", "grade", "THCS"))
+                    .andExpect(jsonPath("$.code").value(1028));
+            send(put("/admin/subjects/" + thpt), adminToken, Map.of("name", "Ngữ văn"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.result.grade").doesNotExist());
+            send(post("/admin/subjects"), adminToken, Map.of("name", "Ngữ văn")).andExpect(jsonPath("$.code").value(1028));
+            send(post("/admin/subjects"), adminToken, Map.of("name", "Sử", "grade", "ĐH"))
+                    .andExpect(status().isBadRequest());
+        }
+
+        /** Not in the spec: a level's school stage limits which subjects its classes take. */
+        @Test
+        void aClassTakesOnlySubjectsOfItsLevelsStage() throws Exception {
+            send(put("/admin/levels/" + grade9), adminToken, Map.of("name", "Lớp 9", "grade", "THCS"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.result.grade").value("THCS"));
+            String physics = id(send(post("/admin/subjects"), adminToken, Map.of("name", "Vật lý", "grade", "THPT")));
+            String teacher = createTeacher("0901000001", physics).id;
+            send(post("/admin/classes"), adminToken,
+                    classBody("Lý 9A", physics, teacher, room1, 20, slots(MON_WED_FRI, "18:00", "19:30")))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(1096));
+            // A subject without a stage fits any level.
+            String mathTeacher = createTeacher("0901000002", math).id;
+            createClass("Toán 9A", math, mathTeacher, room1, 20, slots(MON_WED_FRI, "18:00", "19:30"));
+        }
+
+        /** Enrolling lists students whose level is in the class level's school stage (levelGrade filter). */
+        @Test
+        void studentListFiltersByTheLevelsSchoolStage() throws Exception {
+            send(put("/admin/levels/" + grade9), adminToken, Map.of("name", "Lớp 9", "grade", "THCS")).andExpect(status().isOk());
+            String grade12 = id(send(post("/admin/levels"), adminToken, Map.of("name", "Lớp 12", "grade", "THPT")));
+            String university = id(send(post("/admin/levels"), adminToken, Map.of("name", "Đại học", "grade", "THPT")));
+            for (String[] s : new String[][]{{"An", grade9}, {"Bình", grade12}, {"Chi", university}}) {
+                Map<String, Object> body = new HashMap<>(studentBody(s[0], null));
+                body.put("levelId", s[1]);
+                send(post("/admin/students"), adminToken, body).andExpect(status().isOk());
+            }
+            createStudent("Dũng"); // no level: in neither stage
+
+            send(get("/admin/students?levelGrade=THPT"), adminToken, null)
+                    .andExpect(jsonPath("$.result.totalElements").value(2))
+                    .andExpect(jsonPath("$.result.items[0].fullName").value("Bình"))
+                    .andExpect(jsonPath("$.result.items[1].fullName").value("Chi"));
+            send(get("/admin/students?levelGrade=THCS"), adminToken, null)
+                    .andExpect(jsonPath("$.result.totalElements").value(1));
+        }
+
+        /** Levels come back with numbers in number order, so "Lớp 6" is before "Lớp 10". */
+        @Test
+        void levelsAreSortedByTheirNumbers() throws Exception {
+            for (String name : List.of("Lớp 10", "Lớp 6", "Lớp 12", "Đại học")) {
+                send(post("/admin/levels"), adminToken, Map.of("name", name)).andExpect(status().isOk());
+            }
+            List<String> names = new ArrayList<>();
+            result(send(get("/admin/levels"), adminToken, null)).forEach(l -> names.add(l.at("/name").asText()));
+            assertThat(names.stream().filter(n -> n.startsWith("Lớp ")).toList())
+                    .containsSubsequence("Lớp 6", "Lớp 10", "Lớp 12");
+        }
+
+        /** Not in the spec: the Admin overview counts active students by school grade 6–12. */
+        @Test
+        void dashboardCountsActiveStudentsByGrade() throws Exception {
+            for (String grade : List.of("6", "Lớp 6", "10A1", "12", "", "Đại học")) {
+                Map<String, Object> body = new HashMap<>(studentBody("HS " + grade, null));
+                body.put("schoolGrade", grade);
+                send(post("/admin/students"), adminToken, body).andExpect(status().isOk());
+            }
+            String left = createStudent("Đã nghỉ"); // grade 9, then inactive: not counted
+            send(put("/admin/students/" + left), adminToken, studentBody("Đã nghỉ", "INACTIVE")).andExpect(status().isOk());
+
+            JsonNode stats = result(send(get("/admin/dashboard/students-by-grade"), adminToken, null));
+            assertThat(stats.at("/total").asLong()).isEqualTo(6);
+            assertThat(stats.at("/other").asLong()).isEqualTo(2);
+            assertThat(stats.at("/grades")).hasSize(7);
+            assertThat(stats.at("/grades/0/grade").asInt()).isEqualTo(6);
+            assertThat(stats.at("/grades/0/count").asLong()).isEqualTo(2);
+            assertThat(stats.at("/grades/3/count").asLong()).isZero(); // grade 9
+            assertThat(stats.at("/grades/4/count").asLong()).isEqualTo(1); // grade 10
+            assertThat(stats.at("/grades/6/count").asLong()).isEqualTo(1); // grade 12
+        }
+
         @Test
         void timetableByRoomAndTeacher() throws Exception {
             String teacherA = createTeacher("0901000001", math).id;
@@ -724,10 +887,10 @@ class Phase2AcceptanceTest {
         return id(send(post("/admin/students"), adminToken, body));
     }
 
-    private static Map<String, Object> studentBody(String name, String status) {
+    private Map<String, Object> studentBody(String name, String status) {
         Map<String, Object> body = new HashMap<>();
         body.put("fullName", name);
-        body.put("school", "THCS Lê Lợi");
+        body.put("schoolId", leLoiSchool);
         body.put("schoolGrade", "9");
         body.put("parentName", "PH " + name);
         body.put("note", "ghi chú nội bộ");

@@ -1,4 +1,5 @@
-import { Button, Card, DatePicker, Empty, Form, Grid, List, Modal, Select, Space, Typography } from 'antd';
+import { Button, Card, DatePicker, Empty, Form, Grid, List, Modal, Space, Typography } from 'antd';
+import { Select } from '../../components/Select';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';

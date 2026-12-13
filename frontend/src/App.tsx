@@ -7,6 +7,7 @@ import { homePathForRole } from './auth/roles';
 import { AppLayout } from './layouts/AppLayout';
 import { AuditLogPage } from './pages/admin/AuditLogPage';
 import { CatalogPage } from './pages/admin/CatalogPage';
+import { DashboardPage } from './pages/admin/DashboardPage';
 import { ClassDetailPage } from './pages/admin/ClassDetailPage';
 import { ClassesPage } from './pages/admin/ClassesPage';
 import { StudentDetailPage } from './pages/admin/StudentDetailPage';
@@ -40,7 +41,6 @@ import { AnnouncementsPage } from './pages/AnnouncementsPage';
 import { SettingsPage } from './pages/admin/SettingsPage';
 import { BackupsPage } from './pages/admin/BackupsPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
-import { HomePlaceholder } from './pages/HomePlaceholder';
 import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
 
@@ -65,7 +65,7 @@ export function App() {
       >
         <Route path="/change-password" element={<ChangePasswordPage />} />
         <Route path="/profile" element={<ProfilePage />} />
-        <Route path="/admin" element={only(['ADMIN'], <HomePlaceholder title="Tổng quan" />)} />
+        <Route path="/admin" element={only(['ADMIN'], <DashboardPage />)} />
         <Route path="/admin/users" element={only(['ADMIN'], <UsersPage />)} />
         <Route path="/admin/audit-logs" element={only(['ADMIN'], <AuditLogPage />)} />
         <Route path="/admin/catalog" element={only(['ADMIN'], <CatalogPage />)} />

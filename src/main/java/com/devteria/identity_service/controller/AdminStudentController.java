@@ -5,6 +5,7 @@ import com.devteria.identity_service.dto.request.LinkAccountRequest;
 import com.devteria.identity_service.dto.request.StudentRequest;
 import com.devteria.identity_service.dto.response.*;
 import com.devteria.identity_service.enums.StudentStatus;
+import com.devteria.identity_service.enums.SubjectGrade;
 import com.devteria.identity_service.service.StudentService;
 import jakarta.validation.Valid;
 import lombok.AccessLevel;
@@ -31,10 +32,15 @@ public class AdminStudentController {
     @GetMapping
     ApiResponse<PageDTO<StudentDTO>> getStudents(@RequestParam(required = false) String q,
                                                  @RequestParam(required = false) StudentStatus status,
+                                                 @RequestParam(required = false) String levelId,
+                                                 @RequestParam(required = false) SubjectGrade levelGrade,
+                                                 @RequestParam(required = false) String schoolId,
+                                                 @RequestParam(required = false) Integer birthYear,
                                                  @RequestParam(defaultValue = "0") int page,
                                                  @RequestParam(defaultValue = "20") int size) {
         return ApiResponse.<PageDTO<StudentDTO>>builder()
-                .result(studentService.getStudents(q, status, Pages.of(page, size, Sort.by("fullName"))))
+                .result(studentService.getStudents(q, status, levelId, levelGrade, schoolId, birthYear,
+                        Pages.of(page, size, Sort.by("fullName"))))
                 .build();
     }
 

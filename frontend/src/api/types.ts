@@ -62,12 +62,24 @@ export interface ContactInfo {
 
 // ----- Phase 2 -----
 
+export type SubjectGrade = 'THCS' | 'THPT';
+
 export interface Subject {
   id: string;
   name: string;
+  /** School stage, added beyond the spec; null = chung. */
+  grade?: SubjectGrade | null;
 }
 
 export interface Level {
+  id: string;
+  name: string;
+  /** School stage, added beyond the spec: a class at this level only takes subjects of this stage. */
+  grade?: SubjectGrade | null;
+}
+
+/** Not in the spec: the schools students attend, kept in the catalog. */
+export interface School {
   id: string;
   name: string;
 }
@@ -116,8 +128,12 @@ export interface Student {
   code: string;
   fullName: string;
   dob?: string | null;
+  /** The school's catalog id; `school` is its name. */
+  schoolId?: string | null;
   school: string;
   schoolGrade?: string | null;
+  /** Not in the spec: the level the student studies at, used when enrolling. Null when not set. */
+  level?: Level | null;
   parentName?: string | null;
   parentPhone?: string | null;
   note?: string | null;
@@ -128,8 +144,9 @@ export interface Student {
 export interface StudentInput {
   fullName: string;
   dob?: string | null;
-  school: string;
+  schoolId: string;
   schoolGrade?: string;
+  levelId?: string | null;
   parentName?: string;
   parentPhone?: string;
   note?: string;
@@ -784,4 +801,11 @@ export interface Backup {
   name: string;
   size: number;
   createdAt?: string | null;
+}
+
+/** Admin overview: active students by school grade (6–12 in order; `other` = no or another grade). */
+export interface GradeStats {
+  total: number;
+  grades: { grade: number; count: number }[];
+  other: number;
 }

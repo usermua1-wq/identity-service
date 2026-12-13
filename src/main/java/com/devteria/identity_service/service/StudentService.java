@@ -14,11 +14,14 @@ import com.devteria.identity_service.entity.User;
 import com.devteria.identity_service.enums.AuditAction;
 import com.devteria.identity_service.enums.Role;
 import com.devteria.identity_service.enums.StudentStatus;
+import com.devteria.identity_service.enums.SubjectGrade;
 import com.devteria.identity_service.exception.AppException;
 import com.devteria.identity_service.exception.ErrorCode;
 import com.devteria.identity_service.mapper.UserMapper;
 import com.devteria.identity_service.repository.AccountStudentRepository;
 import com.devteria.identity_service.repository.EnrollmentRepository;
+import com.devteria.identity_service.repository.LevelRepository;
+import com.devteria.identity_service.repository.SchoolRepository;
 import com.devteria.identity_service.repository.StudentRepository;
 import com.devteria.identity_service.repository.UserRepository;
 import com.devteria.identity_service.service.AuditSnapshots.AccountStudentSnapshot;
@@ -34,6 +37,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.*;
 
 /**
@@ -48,6 +52,8 @@ public class StudentService {
     private static final String CODE_PREFIX = "HS";
 
     StudentRepository studentRepository;
+    LevelRepository levelRepository;
+    SchoolRepository schoolRepository;
     EnrollmentRepository enrollmentRepository;
     AccountStudentRepository accountStudentRepository;
     UserRepository userRepository;
@@ -85,9 +91,10 @@ public class StudentService {
         return StudentDTO.of(student);
     }
 
-    /** Search by name, code or parent phone (AD-07). */
+    /** Search by name, code or parent phone (AD-07), optionally only one level, school or birth year. */
     @Transactional(readOnly = true)
-    public PageDTO<StudentDTO> getStudents(String query, StudentStatus status, Pageable pageable) {
+    public PageDTO<StudentDTO> getStudents(String query, StudentStatus status, String levelId, SubjectGrade levelGrade,
+                                           String schoolId, Integer birthYear, Pageable pageable) {
         Specification<Student> spec = (root, criteria, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             String text = Texts.trimToNull(query);
@@ -101,6 +108,18 @@ public class StudentService {
             }
             if (status != null) {
                 predicates.add(cb.equal(root.get("status"), status));
+            }
+            if (Texts.trimToNull(levelId) != null) {
+                predicates.add(cb.equal(root.get("level").get("id"), levelId.trim()));
+            }
+            if (Texts.trimToNull(schoolId) != null) {
+                predicates.add(cb.equal(root.get("school").get("id"), schoolId.trim()));
+            }
+            if (levelGrade != null) { // students whose level belongs to this school stage (THCS/THPT)
+                predicates.add(cb.equal(root.get("level").get("grade"), levelGrade));
+            }
+            if (birthYear != null) {
+                predicates.add(cb.between(root.get("dob"), LocalDate.of(birthYear, 1, 1), LocalDate.of(birthYear, 12, 31)));
             }
             return cb.and(predicates.toArray(Predicate[]::new));
         };
@@ -200,11 +219,15 @@ public class StudentService {
                 new AccountStudentSnapshot(user.getId(), student.getId()));
     }
 
-    private static void apply(Student student, StudentRequest request) {
+    private void apply(Student student, StudentRequest request) {
         student.setFullName(request.fullName().trim());
         student.setDob(request.dob());
-        student.setSchool(request.school().trim());
+        student.setSchool(schoolRepository.findById(request.schoolId().trim())
+                .orElseThrow(() -> new AppException(ErrorCode.SCHOOL_NOT_FOUND)));
         student.setSchoolGrade(Texts.trimToNull(request.schoolGrade()));
+        String levelId = Texts.trimToNull(request.levelId());
+        student.setLevel(levelId == null ? null
+                : levelRepository.findById(levelId).orElseThrow(() -> new AppException(ErrorCode.LEVEL_NOT_FOUND)));
         student.setParentName(Texts.trimToNull(request.parentName()));
         student.setParentPhone(Texts.trimToNull(request.parentPhone()));
         student.setNote(Texts.trimToNull(request.note()));

@@ -1,11 +1,12 @@
-import { Alert, Button, DatePicker, Form, Input, InputNumber, Modal, Select, Space, TimePicker } from 'antd';
+import { Alert, Button, Col, DatePicker, Form, Input, InputNumber, Modal, Row, Space, TimePicker } from 'antd';
+import { Select } from '../../components/Select';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useEffect, useState } from 'react';
 import { catalogApi, classesApi, teachersApi } from '../../api/endpoints';
 import { errorMessage } from '../../api/errors';
 import type { ClassInfo, ClassInput } from '../../api/types';
 import { useAsync } from '../../hooks/useAsync';
-import { WEEKDAYS, weekdayName } from '../labels';
+import { WEEKDAYS, weekdayName, subjectLabel } from '../labels';
 
 interface FormValues {
   name: string;
@@ -66,6 +67,18 @@ export function ClassModal({
   );
   const [subjects, levels, rooms, teachers] = lists ?? [[], [], [], { items: [] }];
   const subjectId = Form.useWatch('subjectId', form);
+  const levelId = Form.useWatch('levelId', form);
+  const level = levels.find((l) => l.id === levelId);
+  // A level with a school stage (THCS/THPT) only offers subjects of that stage, or subjects without one.
+  const subjectsForLevel = subjects.filter(
+    (s) =>
+      !level?.grade ||
+      !s.grade ||
+      s.grade === level.grade ||
+      // Keep an existing class's subject showing when editing, even if it no longer fits.
+      (clazz && clazz !== 'new' && s.id === clazz.subject.id),
+  );
+  const stageSubjectIds = new Set(subjectsForLevel.map((s) => s.id));
 
   useEffect(() => {
     if (!clazz) return;
@@ -110,13 +123,32 @@ export function ClassModal({
     }
   };
 
+  // Teachers who teach the chosen subject; before a subject is chosen, those teaching any subject of the level.
   const teacherOptions = teachers.items
-    .filter((t) => !subjectId || t.subjects.some((s) => s.id === subjectId))
+    .filter((t) => t.subjects.some((s) => (subjectId ? s.id === subjectId : stageSubjectIds.has(s.id))))
     .map((t) => ({ value: t.id, label: t.fullName || t.username }));
   // Keep the current teacher selectable when editing, even if no longer in the filtered list.
   if (clazz && clazz !== 'new' && !teacherOptions.some((o) => o.value === clazz.teacher.id)) {
     teacherOptions.push({ value: clazz.teacher.id, label: clazz.teacher.fullName });
   }
+
+  /** Changing the level drops a subject of the other stage; changing the subject drops a teacher who can't teach it. */
+  const onValuesChange = (changed: Partial<FormValues>) => {
+    if ('levelId' in changed) {
+      const next = levels.find((l) => l.id === changed.levelId);
+      const subject = subjects.find((s) => s.id === form.getFieldValue('subjectId'));
+      if (subject && (!next || (next.grade && subject.grade && subject.grade !== next.grade))) {
+        form.setFieldsValue({ subjectId: undefined, teacherId: undefined });
+      }
+      if (!next) form.setFieldsValue({ teacherId: undefined });
+    }
+    if ('subjectId' in changed && changed.subjectId) {
+      const teacher = teachers.items.find((t) => t.id === form.getFieldValue('teacherId'));
+      if (teacher && !teacher.subjects.some((s) => s.id === changed.subjectId)) {
+        form.setFieldsValue({ teacherId: undefined });
+      }
+    }
+  };
 
   return (
     <Modal
@@ -131,39 +163,63 @@ export function ClassModal({
       forceRender
     >
       {error && <Alert type="error" title={error} showIcon style={{ marginBottom: 16 }} />}
-      <Form form={form} name="class" layout="vertical">
+      <Form form={form} name="class" layout="vertical" onValuesChange={onValuesChange}>
         <Form.Item label="Tên lớp" name="name" rules={[{ required: true, whitespace: true, message: 'Vui lòng nhập tên lớp' }]}>
           <Input placeholder="VD: Toán 9 – Ca tối A" />
         </Form.Item>
-        <Space wrap style={{ width: '100%' }} styles={{ item: { flex: '1 1 180px' } }}>
-          <Form.Item label="Môn" name="subjectId" rules={[{ required: true, message: 'Chọn môn' }]}>
-            <Select options={subjects.map((s) => ({ value: s.id, label: s.name }))} />
-          </Form.Item>
-          <Form.Item label="Cấp độ" name="levelId" rules={[{ required: true, message: 'Chọn cấp độ' }]}>
-            <Select options={levels.map((l) => ({ value: l.id, label: l.name }))} />
-          </Form.Item>
-        </Space>
-        <Space wrap style={{ width: '100%' }} styles={{ item: { flex: '1 1 180px' } }}>
-          <Form.Item
-            label="Giáo viên"
-            name="teacherId"
-            extra="Chỉ hiện giáo viên đang cộng tác và dạy được môn này."
-            rules={[{ required: true, message: 'Chọn giáo viên' }]}
-          >
-            <Select options={teacherOptions} showSearch={{ optionFilterProp: 'label' }} />
-          </Form.Item>
-          <Form.Item label="Phòng" name="roomId" rules={[{ required: true, message: 'Chọn phòng' }]}>
-            <Select options={rooms.map((r) => ({ value: r.id, label: `${r.name} (${r.capacity} chỗ)` }))} />
-          </Form.Item>
-        </Space>
-        <Space wrap style={{ width: '100%' }} styles={{ item: { flex: '1 1 180px' } }}>
-          <Form.Item label="Ngày bắt đầu – kết thúc" name="period" rules={[{ required: true, message: 'Chọn ngày' }]}>
-            <DatePicker.RangePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item label="Sĩ số tối đa" name="maxStudents" rules={[{ required: true, message: 'Nhập sĩ số' }]}>
-            <InputNumber min={1} style={{ width: '100%' }} />
-          </Form.Item>
-        </Space>
+        <Row gutter={16} align="top">
+          <Col xs={24} sm={12}>
+            <Form.Item label="Cấp độ" name="levelId" rules={[{ required: true, message: 'Chọn cấp độ' }]}>
+              <Select
+                placeholder="Chọn cấp độ trước"
+                options={levels.map((l) => ({ value: l.id, label: l.grade ? `${l.name} (${l.grade})` : l.name }))}
+              />
+            </Form.Item>
+          </Col>
+          <Col xs={24} sm={12}>
+            <Form.Item
+              label="Môn"
+              name="subjectId"
+              rules={[{ required: true, message: 'Chọn môn' }]}
+              extra={level?.grade ? `Môn ${level.grade}.` : undefined}
+            >
+              <Select
+                disabled={!levelId}
+                placeholder={levelId ? 'Chọn môn' : 'Chọn cấp độ trước'}
+                options={subjectsForLevel.map((s) => ({ value: s.id, label: subjectLabel(s) }))}
+              />
+            </Form.Item>
+          </Col>
+          <Col xs={24} sm={12}>
+            <Form.Item
+              label="Giáo viên"
+              name="teacherId"
+              extra="Chỉ giáo viên đang cộng tác và dạy được môn này."
+              rules={[{ required: true, message: 'Chọn giáo viên' }]}
+            >
+              <Select
+                disabled={!levelId}
+                placeholder={levelId ? 'Chọn giáo viên' : 'Chọn cấp độ trước'}
+                options={teacherOptions}
+              />
+            </Form.Item>
+          </Col>
+          <Col xs={24} sm={12}>
+            <Form.Item label="Phòng" name="roomId" rules={[{ required: true, message: 'Chọn phòng' }]}>
+              <Select options={rooms.map((r) => ({ value: r.id, label: `${r.name} (${r.capacity} chỗ)` }))} />
+            </Form.Item>
+          </Col>
+          <Col xs={24} sm={12}>
+            <Form.Item label="Ngày bắt đầu – kết thúc" name="period" rules={[{ required: true, message: 'Chọn ngày' }]}>
+              <DatePicker.RangePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
+            </Form.Item>
+          </Col>
+          <Col xs={24} sm={12}>
+            <Form.Item label="Sĩ số tối đa" name="maxStudents" rules={[{ required: true, message: 'Nhập sĩ số' }]}>
+              <InputNumber min={1} style={{ width: '100%' }} />
+            </Form.Item>
+          </Col>
+        </Row>
         <Form.List
           name="slots"
           rules={[
@@ -178,7 +234,7 @@ export function ClassModal({
             <>
               <div style={{ marginBottom: 8 }}>Lịch cố định trong tuần</div>
               {fields.map((field) => (
-                <Space key={field.key} align="start" wrap>
+                <Space key={field.key} align="start" wrap style={{ display: 'flex' }}>
                   <Form.Item name={[field.name, 'weekday']} rules={[{ required: true, message: 'Chọn thứ' }]}>
                     <Select options={DAY_OPTIONS} style={{ width: 120 }} placeholder="Thứ" />
                   </Form.Item>

@@ -1,41 +1,57 @@
-import { Alert, App, Button, Card, Form, Input, InputNumber, Modal, Space, Table, Tabs, Typography } from 'antd';
+import { Alert, App, Button, Card, Form, Input, InputNumber, Modal, Space, Table, Tabs, Tag, Typography } from 'antd';
+import { Select } from '../../components/Select';
 import type { ColumnsType } from 'antd/es/table';
 import { useEffect, useState } from 'react';
 import { catalogApi } from '../../api/endpoints';
 import { errorMessage } from '../../api/errors';
-import type { Room } from '../../api/types';
+import type { Room, SubjectGrade } from '../../api/types';
 import { useAsync, useRunner } from '../../hooks/useAsync';
 
 interface Item {
   id: string;
   name: string;
   capacity?: number;
+  grade?: SubjectGrade | null;
 }
+
+interface Values {
+  name: string;
+  capacity: number;
+  grade?: SubjectGrade | null;
+}
+
+const GRADES: SubjectGrade[] = ['THCS', 'THPT'];
 
 interface CatalogKind {
   title: string;
   withCapacity: boolean;
+  /** Subjects and levels: the school stage THCS/THPT (added beyond the spec). */
+  withGrade?: boolean;
+  gradeHelp?: string;
   list: () => Promise<Item[]>;
-  create: (values: { name: string; capacity: number }) => Promise<unknown>;
-  update: (id: string, values: { name: string; capacity: number }) => Promise<unknown>;
+  create: (values: Values) => Promise<unknown>;
+  update: (id: string, values: Values) => Promise<unknown>;
   remove: (id: string) => Promise<unknown>;
 }
 
-const KINDS: Record<'subjects' | 'levels' | 'rooms', CatalogKind> = {
+const KINDS: Record<'subjects' | 'levels' | 'rooms' | 'schools', CatalogKind> = {
   subjects: {
     title: 'Môn học',
     withCapacity: false,
+    withGrade: true,
     list: catalogApi.subjects,
-    create: (v) => catalogApi.createSubject(v.name),
-    update: (id, v) => catalogApi.updateSubject(id, v.name),
+    create: (v) => catalogApi.createSubject(v.name, v.grade),
+    update: (id, v) => catalogApi.updateSubject(id, v.name, v.grade),
     remove: catalogApi.deleteSubject,
   },
   levels: {
     title: 'Cấp độ',
     withCapacity: false,
+    withGrade: true,
+    gradeHelp: 'Lớp ở cấp độ này chỉ chọn được môn cùng cấp học. Bỏ trống: chọn được mọi môn.',
     list: catalogApi.levels,
-    create: (v) => catalogApi.createLevel(v.name),
-    update: (id, v) => catalogApi.updateLevel(id, v.name),
+    create: (v) => catalogApi.createLevel(v.name, v.grade),
+    update: (id, v) => catalogApi.updateLevel(id, v.name, v.grade),
     remove: catalogApi.deleteLevel,
   },
   rooms: {
@@ -46,9 +62,18 @@ const KINDS: Record<'subjects' | 'levels' | 'rooms', CatalogKind> = {
     update: (id, v) => catalogApi.updateRoom(id, v),
     remove: catalogApi.deleteRoom,
   },
+  // Not in the spec: students pick their school from this list instead of typing it.
+  schools: {
+    title: 'Trường học',
+    withCapacity: false,
+    list: catalogApi.schools,
+    create: (v) => catalogApi.createSchool(v.name),
+    update: (id, v) => catalogApi.updateSchool(id, v.name),
+    remove: catalogApi.deleteSchool,
+  },
 };
 
-/** AD-03: subjects, levels, rooms with capacity. */
+/** AD-03: subjects, levels, rooms with capacity; plus the schools students attend. */
 export function CatalogPage() {
   return (
     <Card>
@@ -74,6 +99,19 @@ function CatalogTable({ kind }: { kind: CatalogKind }) {
 
   const columns: ColumnsType<Item> = [
     { title: 'Tên', dataIndex: 'name' },
+    ...(kind.withGrade
+      ? [
+          {
+            title: 'Cấp học',
+            dataIndex: 'grade',
+            width: 140,
+            filters: [...GRADES.map((g) => ({ text: g, value: g })), { text: 'Chung', value: '' }],
+            onFilter: (value: unknown, item: Item) => (item.grade ?? '') === value,
+            render: (grade?: SubjectGrade | null) =>
+              grade ? <Tag color={grade === 'THCS' ? 'blue' : 'purple'}>{grade}</Tag> : <Typography.Text type="secondary">Chung</Typography.Text>,
+          },
+        ]
+      : []),
     ...(kind.withCapacity ? [{ title: 'Sức chứa', dataIndex: 'capacity', width: 120 }] : []),
     {
       title: '',
@@ -110,7 +148,14 @@ function CatalogTable({ kind }: { kind: CatalogKind }) {
       <Button type="primary" style={{ marginBottom: 12 }} onClick={() => setEditing('new')}>
         Thêm {kind.title.toLowerCase()}
       </Button>
-      <Table rowKey="id" size="middle" loading={loading} columns={columns} dataSource={data} pagination={false} />
+      <Table
+        rowKey="id"
+        size="middle"
+        loading={loading}
+        columns={columns}
+        dataSource={kind === KINDS.subjects ? byGrade(data) : data}
+        pagination={false}
+      />
       <CatalogModal
         kind={kind}
         item={editing}
@@ -124,6 +169,12 @@ function CatalogTable({ kind }: { kind: CatalogKind }) {
   );
 }
 
+/** Subjects grouped by stage (THCS, THPT, then those without one), by name inside a stage. */
+function byGrade(items?: Item[]) {
+  const rank = (g?: SubjectGrade | null) => (g ? GRADES.indexOf(g) : GRADES.length);
+  return items && [...items].sort((a, b) => rank(a.grade) - rank(b.grade) || a.name.localeCompare(b.name, 'vi'));
+}
+
 function CatalogModal({
   kind,
   item,
@@ -135,7 +186,7 @@ function CatalogModal({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [form] = Form.useForm<{ name: string; capacity: number }>();
+  const [form] = Form.useForm<Values>();
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
   const { message } = App.useApp();
@@ -143,7 +194,11 @@ function CatalogModal({
   useEffect(() => {
     if (item) {
       setError(undefined);
-      form.setFieldsValue(item === 'new' ? { name: '', capacity: 20 } : { name: item.name, capacity: item.capacity ?? 20 });
+      form.setFieldsValue(
+        item === 'new'
+          ? { name: '', capacity: 20, grade: undefined }
+          : { name: item.name, capacity: item.capacity ?? 20, grade: item.grade ?? undefined },
+      );
     }
   }, [item, form]);
 
@@ -179,6 +234,11 @@ function CatalogModal({
         <Form.Item label="Tên" name="name" rules={[{ required: true, whitespace: true, message: 'Vui lòng nhập tên' }]}>
           <Input />
         </Form.Item>
+        {kind.withGrade && (
+          <Form.Item label="Cấp học" name="grade" extra={kind.gradeHelp ?? 'Cùng một tên được có ở cả THCS và THPT. Bỏ trống: môn chung.'}>
+            <Select allowClear placeholder="Chung" options={GRADES.map((g) => ({ value: g, label: g }))} />
+          </Form.Item>
+        )}
         {kind.withCapacity && (
           <Form.Item label="Sức chứa" name="capacity" rules={[{ required: true, message: 'Vui lòng nhập sức chứa' }]}>
             <InputNumber min={1} max={1000} style={{ width: '100%' }} />

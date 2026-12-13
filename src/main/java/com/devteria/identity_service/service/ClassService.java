@@ -61,6 +61,7 @@ public class ClassService {
         Room room = findRoom(request.roomId());
         List<Slot> slots = toSlots(request.schedules());
         checkTeacher(teacher, subject);
+        checkStage(subject, level);
         checkBasics(request, room, slots);
         scheduleRules.checkTeacherAndRoomFree(null, teacher.getId(), room.getId(), request.startDate(),
                 request.endDate(), slots);
@@ -99,6 +100,9 @@ public class ClassService {
         List<Slot> slots = toSlots(request.schedules());
         if (!teacher.getId().equals(clazz.getTeacher().getId()) || !subject.getId().equals(clazz.getSubject().getId())) {
             checkTeacher(teacher, subject);
+        }
+        if (!subject.getId().equals(clazz.getSubject().getId()) || !level.getId().equals(clazz.getLevel().getId())) {
+            checkStage(subject, level);
         }
         checkBasics(request, room, slots);
         long seated = enrollmentRepository.countByClazzIdAndStatusIn(classId, ScheduleRules.SEATED);
@@ -236,6 +240,13 @@ public class ClassService {
         }
         if (teacher.getSubjects().stream().noneMatch(s -> s.getId().equals(subject.getId()))) {
             throw new AppException(ErrorCode.TEACHER_SUBJECT_MISMATCH);
+        }
+    }
+
+    /** Beyond the spec: a level with a school stage (THCS/THPT) only takes subjects of that stage or without one. */
+    static void checkStage(Subject subject, Level level) {
+        if (level.getGrade() != null && subject.getGrade() != null && level.getGrade() != subject.getGrade()) {
+            throw new AppException(ErrorCode.SUBJECT_GRADE_MISMATCH);
         }
     }
 

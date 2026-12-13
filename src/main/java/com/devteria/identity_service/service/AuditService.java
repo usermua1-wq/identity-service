@@ -41,6 +41,7 @@ public class AuditService {
     public static final String USERS_TABLE = "users";
     public static final String SUBJECTS_TABLE = "subjects";
     public static final String LEVELS_TABLE = "levels";
+    public static final String SCHOOLS_TABLE = "schools";
     public static final String ROOMS_TABLE = "rooms";
     public static final String TEACHERS_TABLE = "teachers";
     public static final String STUDENTS_TABLE = "students";

@@ -7,7 +7,7 @@ import type { Enrollment, EnrollmentStatus } from '../../api/types';
 import { useAsync, useRunner } from '../../hooks/useAsync';
 import { CLASS_STATUS, ENROLLMENT_STATUS, formatDate, formatSchedule } from '../labels';
 import { ClassModal } from './ClassModal';
-import { EnrollModal } from './EnrollModal';
+import { ClassEnrollModal } from './ClassEnrollModal';
 import { EnrollmentActions } from './EnrollmentActions';
 import { MakeupSessionModal } from './MakeupSessionModal';
 import { FeePlansCard } from './FeePlansCard';
@@ -132,9 +132,9 @@ export function ClassDetailPage() {
           await reload();
         }}
       />
-      <EnrollModal
+      <ClassEnrollModal
         open={enrolling}
-        classId={clazz.id}
+        clazz={clazz}
         onClose={() => setEnrolling(false)}
         onDone={async () => {
           setEnrolling(false);

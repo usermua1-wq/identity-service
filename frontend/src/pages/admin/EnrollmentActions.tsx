@@ -1,4 +1,5 @@
-import { Alert, App, Button, DatePicker, Form, InputNumber, Modal, Select, Space } from 'antd';
+import { Alert, App, Button, DatePicker, Form, InputNumber, Modal, Space } from 'antd';
+import { Select } from '../../components/Select';
 import type { Dayjs } from 'dayjs';
 import { useEffect, useState } from 'react';
 import { classesApi, enrollmentsApi } from '../../api/endpoints';

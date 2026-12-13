@@ -85,6 +85,8 @@ class Phase3AcceptanceTest {
     @Autowired StudentRepository studentRepository;
     @Autowired SubjectRepository subjectRepository;
     @Autowired LevelRepository levelRepository;
+    @Autowired SchoolRepository schoolRepository;
+    String leLoiSchool;
     @Autowired RoomRepository roomRepository;
 
     String adminToken;
@@ -106,6 +108,7 @@ class Phase3AcceptanceTest {
         adminToken = loginToken(ADMIN, PASSWORD);
         math = id(send(post("/admin/subjects"), adminToken, Map.of("name", "Toán")));
         grade9 = id(send(post("/admin/levels"), adminToken, Map.of("name", "Lớp 9")));
+        leLoiSchool = id(send(post("/admin/schools"), adminToken, Map.of("name", "THCS Lê Lợi")));
         room1 = id(send(post("/admin/rooms"), adminToken, Map.of("name", "P101", "capacity", 20)));
         room2 = id(send(post("/admin/rooms"), adminToken, Map.of("name", "P102", "capacity", 20)));
     }
@@ -137,6 +140,7 @@ class Phase3AcceptanceTest {
         studentRepository.deleteAll();
         subjectRepository.deleteAll();
         levelRepository.deleteAll();
+        schoolRepository.deleteAll();
         roomRepository.deleteAll();
         auditLogRepository.deleteAll();
         invalidatedTokenRepository.deleteAll();
@@ -717,7 +721,7 @@ class Phase3AcceptanceTest {
 
     private String createStudent(String name) throws Exception {
         return id(send(post("/admin/students"), adminToken,
-                Map.of("fullName", name, "school", "THCS Lê Lợi", "schoolGrade", "9")));
+                Map.of("fullName", name, "schoolId", leLoiSchool, "schoolGrade", "9")));
     }
 
     private String enroll(String student, String clazz) throws Exception {

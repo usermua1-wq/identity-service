@@ -1,8 +1,9 @@
-import { Button, Card, Input, Select, Space, Table, Tag, Typography } from 'antd';
+import { Button, Card, DatePicker, Input, Space, Table, Tag, Typography } from 'antd';
+import { Select } from '../../components/Select';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { studentsApi, type StudentFilter } from '../../api/endpoints';
+import { useNavigate } from 'react-router-dom';
+import { catalogApi, studentsApi, type StudentFilter } from '../../api/endpoints';
 import type { Student, StudentStatus } from '../../api/types';
 import { useAsync } from '../../hooks/useAsync';
 import { STUDENT_STATUS, formatDate, options } from '../labels';
@@ -13,6 +14,8 @@ export function StudentsPage() {
   const navigate = useNavigate();
   const [filter, setFilter] = useState<StudentFilter>({ page: 0, size: 20 });
   const { data, loading } = useAsync(() => studentsApi.list(filter), [filter]);
+  const { data: levels } = useAsync(() => catalogApi.levels(), []);
+  const { data: schools } = useAsync(() => catalogApi.schools(), []);
   const [creating, setCreating] = useState(false);
 
   const columns: ColumnsType<Student> = [
@@ -22,9 +25,7 @@ export function StudentsPage() {
       key: 'name',
       render: (_, s) => (
         <div>
-          <Link to={`/admin/students/${s.id}`}>
-            <Typography.Text strong>{s.fullName}</Typography.Text>
-          </Link>
+          <Typography.Text strong>{s.fullName}</Typography.Text>
           <div>
             <Typography.Text type="secondary">
               {s.school}
@@ -34,6 +35,7 @@ export function StudentsPage() {
         </div>
       ),
     },
+    { title: 'Cấp độ', key: 'level', responsive: ['md'], render: (_, s) => s.level?.name ?? '—' },
     { title: 'Ngày sinh', dataIndex: 'dob', responsive: ['lg'], render: formatDate },
     {
       title: 'Phụ huynh',
@@ -50,6 +52,12 @@ export function StudentsPage() {
       title: 'Trạng thái',
       dataIndex: 'status',
       render: (s: StudentStatus) => <Tag color={STUDENT_STATUS[s].color}>{STUDENT_STATUS[s].label}</Tag>,
+    },
+    {
+      key: 'actions',
+      width: 100,
+      align: 'right',
+      render: (_, s) => <Button onClick={() => navigate(`/admin/students/${s.id}`)}>Chi tiết</Button>,
     },
   ];
 
@@ -76,6 +84,27 @@ export function StudentsPage() {
           options={options(STUDENT_STATUS)}
           style={{ width: 150 }}
           onChange={(status?: StudentStatus) => setFilter((f) => ({ ...f, status, page: 0 }))}
+        />
+        <Select
+          allowClear
+          placeholder="Cấp độ"
+          options={levels?.map((l) => ({ value: l.id, label: l.name }))}
+          style={{ width: 180 }}
+          onChange={(levelId?: string) => setFilter((f) => ({ ...f, levelId, page: 0 }))}
+        />
+        <Select
+          allowClear
+          showSearch={{ optionFilterProp: 'label' }}
+          placeholder="Trường"
+          options={schools?.map((s) => ({ value: s.id, label: s.name }))}
+          style={{ width: 200 }}
+          onChange={(schoolId?: string) => setFilter((f) => ({ ...f, schoolId, page: 0 }))}
+        />
+        <DatePicker
+          picker="year"
+          placeholder="Năm sinh"
+          style={{ width: 120 }}
+          onChange={(d) => setFilter((f) => ({ ...f, birthYear: d ? d.year() : undefined, page: 0 }))}
         />
       </Space>
       <Table

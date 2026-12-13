@@ -1,4 +1,5 @@
-import { App, Badge, Button, Card, Empty, Grid, Input, List, Modal, Select, Space, Tag, Typography } from 'antd';
+import { App, Badge, Button, Card, Empty, Grid, Input, List, Modal, Space, Tag, Typography } from 'antd';
+import { Select } from '../components/Select';
 import dayjs from 'dayjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { messagesApi } from '../api/endpoints';

@@ -32,6 +32,8 @@ const MESSAGES: Record<number, string> = {
   1020: 'Vui lòng nhập đủ thông tin bắt buộc.',
   1021: 'Không tìm thấy môn học.',
   1022: 'Không tìm thấy cấp độ.',
+  1095: 'Không tìm thấy trường học.',
+  1096: 'Môn này không thuộc cấp học (THCS/THPT) của cấp độ đã chọn.',
   1023: 'Không tìm thấy phòng học.',
   1024: 'Không tìm thấy giáo viên.',
   1025: 'Không tìm thấy học sinh.',

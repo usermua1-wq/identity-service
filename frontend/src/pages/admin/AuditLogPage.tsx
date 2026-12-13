@@ -1,4 +1,5 @@
-import { App, Card, DatePicker, Select, Space, Table, Tag, Typography } from 'antd';
+import { App, Card, DatePicker, Space, Table, Tag, Typography } from 'antd';
+import { Select } from '../../components/Select';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useCallback, useEffect, useState } from 'react';

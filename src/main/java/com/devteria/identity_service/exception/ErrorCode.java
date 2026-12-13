@@ -29,6 +29,8 @@ public enum ErrorCode {
     FIELD_REQUIRED(1020, "A required field is missing", HttpStatus.BAD_REQUEST),
     SUBJECT_NOT_FOUND(1021, "Subject not found", HttpStatus.NOT_FOUND),
     LEVEL_NOT_FOUND(1022, "Level not found", HttpStatus.NOT_FOUND),
+    SCHOOL_NOT_FOUND(1095, "School not found", HttpStatus.NOT_FOUND),
+    SUBJECT_GRADE_MISMATCH(1096, "The subject is not taught at this level's school stage", HttpStatus.BAD_REQUEST),
     ROOM_NOT_FOUND(1023, "Room not found", HttpStatus.NOT_FOUND),
     TEACHER_NOT_FOUND(1024, "Teacher not found", HttpStatus.NOT_FOUND),
     STUDENT_NOT_FOUND(1025, "Student not found", HttpStatus.NOT_FOUND),

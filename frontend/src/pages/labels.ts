@@ -190,3 +190,8 @@ export function formatScore(score?: number | null): string {
 export function formatScoreOf(score: number | null | undefined, max: number): string {
   return `${formatScore(score)}/${String(max).replace('.', ',')}`;
 }
+
+/** A subject with its school stage, e.g. "Toán (THCS)"; just the name when it has none. */
+export function subjectLabel(subject: { name: string; grade?: string | null }): string {
+  return subject.grade ? `${subject.name} (${subject.grade})` : subject.name;
+}

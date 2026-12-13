@@ -9,7 +9,7 @@ import java.time.LocalDate;
 public record StudentProfileDTO(String id, String code, String fullName, LocalDate dob, String school,
                                 String schoolGrade, String parentName, String parentPhone, StudentStatus status) {
     public static StudentProfileDTO of(Student s) {
-        return new StudentProfileDTO(s.getId(), s.getCode(), s.getFullName(), s.getDob(), s.getSchool(),
+        return new StudentProfileDTO(s.getId(), s.getCode(), s.getFullName(), s.getDob(), s.schoolName(),
                 s.getSchoolGrade(), s.getParentName(), s.getParentPhone(), s.getStatus());
     }
 }

@@ -35,11 +35,25 @@ public class Student {
 
     LocalDate dob;
 
-    @Column(nullable = false)
-    String school;
+    /**
+     * Picked from the school catalog (added beyond the spec, 2026-12-13). Required by StudentService; the column is
+     * nullable only so it can be added to a table that already has rows. SchoolBackfill moves the old free-text
+     * column "school" over to it.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "school_id")
+    School school;
 
     @Column(length = 50)
     String schoolGrade;
+
+    /**
+     * The level (AD-03) the student studies at, used to offer the right students when enrolling into a class.
+     * Not in the spec: added on the user's request (2026-12-13). Optional, so older students have none.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "level_id")
+    Level level;
 
     String parentName;
 
@@ -57,4 +71,9 @@ public class Student {
     @CreationTimestamp
     @Column(updatable = false)
     Instant createdAt;
+
+    /** The school's name, as the screens show it; null only for a row the backfill couldn't link. */
+    public String schoolName() {
+        return school == null ? null : school.getName();
+    }
 }

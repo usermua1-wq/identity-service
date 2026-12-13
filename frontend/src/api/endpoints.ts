@@ -3,6 +3,7 @@ import type {
   Announcement,
   AnnouncementDetail,
   AnnouncementInput,
+  GradeStats,
   Backup,
   ChatMessage,
   ClassOccupancyReport,
@@ -38,6 +39,7 @@ import type {
   Page,
   Role,
   Room,
+  School,
   AbsenceStatus,
   DebtReport,
   DiscountReason,
@@ -68,6 +70,7 @@ import type {
   StudentProfile,
   StudentStatus,
   Subject,
+  SubjectGrade,
   Teacher,
   TeacherCredential,
   TeacherInput,
@@ -126,17 +129,25 @@ export const auditApi = {
 
 export const catalogApi = {
   subjects: () => unwrap<Subject[]>(api.get('/admin/subjects')),
-  createSubject: (name: string) => unwrap<Subject>(api.post('/admin/subjects', { name })),
-  updateSubject: (id: string, name: string) => unwrap<Subject>(api.put(`/admin/subjects/${id}`, { name })),
+  createSubject: (name: string, grade?: SubjectGrade | null) =>
+    unwrap<Subject>(api.post('/admin/subjects', { name, grade: grade ?? null })),
+  updateSubject: (id: string, name: string, grade?: SubjectGrade | null) =>
+    unwrap<Subject>(api.put(`/admin/subjects/${id}`, { name, grade: grade ?? null })),
   deleteSubject: (id: string) => unwrap<void>(api.delete(`/admin/subjects/${id}`)),
   levels: () => unwrap<Level[]>(api.get('/admin/levels')),
-  createLevel: (name: string) => unwrap<Level>(api.post('/admin/levels', { name })),
-  updateLevel: (id: string, name: string) => unwrap<Level>(api.put(`/admin/levels/${id}`, { name })),
+  createLevel: (name: string, grade?: SubjectGrade | null) =>
+    unwrap<Level>(api.post('/admin/levels', { name, grade: grade ?? null })),
+  updateLevel: (id: string, name: string, grade?: SubjectGrade | null) =>
+    unwrap<Level>(api.put(`/admin/levels/${id}`, { name, grade: grade ?? null })),
   deleteLevel: (id: string) => unwrap<void>(api.delete(`/admin/levels/${id}`)),
   rooms: () => unwrap<Room[]>(api.get('/admin/rooms')),
   createRoom: (body: { name: string; capacity: number }) => unwrap<Room>(api.post('/admin/rooms', body)),
   updateRoom: (id: string, body: { name: string; capacity: number }) => unwrap<Room>(api.put(`/admin/rooms/${id}`, body)),
   deleteRoom: (id: string) => unwrap<void>(api.delete(`/admin/rooms/${id}`)),
+  schools: () => unwrap<School[]>(api.get('/admin/schools')),
+  createSchool: (name: string) => unwrap<School>(api.post('/admin/schools', { name })),
+  updateSchool: (id: string, name: string) => unwrap<School>(api.put(`/admin/schools/${id}`, { name })),
+  deleteSchool: (id: string) => unwrap<void>(api.delete(`/admin/schools/${id}`)),
 };
 
 export interface TeacherFilter {
@@ -161,6 +172,11 @@ export const teachersApi = {
 export interface StudentFilter {
   q?: string;
   status?: StudentStatus;
+  levelId?: string;
+  /** Students whose level is in this school stage. */
+  levelGrade?: SubjectGrade;
+  schoolId?: string;
+  birthYear?: number;
   page?: number;
   size?: number;
 }
@@ -427,4 +443,8 @@ export const systemApi = {
   backups: () => unwrap<Backup[]>(api.get('/admin/backups')),
   backup: () => unwrap<Backup>(api.post('/admin/backups')),
   downloadBackup: (name: string) => download(`/admin/backups/${name}`),
+};
+
+export const dashboardApi = {
+  studentsByGrade: () => unwrap<GradeStats>(api.get('/admin/dashboard/students-by-grade')),
 };

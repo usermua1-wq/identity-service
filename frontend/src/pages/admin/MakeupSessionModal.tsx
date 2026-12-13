@@ -1,4 +1,5 @@
-import { DatePicker, Form, Modal, Select, Switch, TimePicker, Typography } from 'antd';
+import { DatePicker, Form, Modal, Switch, TimePicker, Typography } from 'antd';
+import { Select } from '../../components/Select';
 import dayjs from 'dayjs';
 import { catalogApi, sessionsApi, teachersApi } from '../../api/endpoints';
 import type { ClassInfo } from '../../api/types';

@@ -1,4 +1,5 @@
-import { Alert, App, Button, Card, Form, Input, Modal, Select, Space, Table, Tag, Typography } from 'antd';
+import { Alert, App, Button, Card, Form, Input, Modal, Space, Table, Tag, Typography } from 'antd';
+import { Select } from '../../components/Select';
 import type { ColumnsType } from 'antd/es/table';
 import { useEffect, useState } from 'react';
 import { catalogApi, classesApi, teachersApi, type TeacherFilter } from '../../api/endpoints';
@@ -7,7 +8,7 @@ import type { ClassInfo, Teacher, TeacherInput, TeacherStatus } from '../../api/
 import { CredentialModal } from '../../components/CredentialModal';
 import { useAsync, useRunner } from '../../hooks/useAsync';
 import { contactRules } from '../contactRules';
-import { TEACHER_STATUS, TEACHER_TYPE, formatSchedule, options } from '../labels';
+import { TEACHER_STATUS, TEACHER_TYPE, formatSchedule, options, subjectLabel } from '../labels';
 
 /** AD-04: teacher profiles. Creating one also creates the TEACHER account. */
 export function TeachersPage() {
@@ -18,7 +19,7 @@ export function TeachersPage() {
   const [editing, setEditing] = useState<Teacher | 'new'>();
   const [stopping, setStopping] = useState<Teacher>();
   const [credential, setCredential] = useState<{ username: string; temporaryPassword: string }>();
-  const subjectOptions = (subjects ?? []).map((s) => ({ value: s.id, label: s.name }));
+  const subjectOptions = (subjects ?? []).map((s) => ({ value: s.id, label: subjectLabel(s) }));
 
   const columns: ColumnsType<Teacher> = [
     {
@@ -36,7 +37,7 @@ export function TeachersPage() {
     {
       title: 'Môn dạy',
       key: 'subjects',
-      render: (_, t) => t.subjects.map((s) => <Tag key={s.id}>{s.name}</Tag>),
+      render: (_, t) => t.subjects.map((s) => <Tag key={s.id}>{subjectLabel(s)}</Tag>),
     },
     { title: 'Hình thức', dataIndex: 'type', responsive: ['md'], render: (type: Teacher['type']) => TEACHER_TYPE[type] },
     {

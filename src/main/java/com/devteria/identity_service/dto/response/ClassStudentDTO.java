@@ -12,7 +12,7 @@ public record ClassStudentDTO(String enrollmentId, String studentId, String code
                               EnrollmentStatus status, LocalDate joinedAt) {
     public static ClassStudentDTO of(Enrollment e) {
         Student s = e.getStudent();
-        return new ClassStudentDTO(e.getId(), s.getId(), s.getCode(), s.getFullName(), s.getDob(), s.getSchool(),
+        return new ClassStudentDTO(e.getId(), s.getId(), s.getCode(), s.getFullName(), s.getDob(), s.schoolName(),
                 s.getSchoolGrade(), s.getParentName(), s.getParentPhone(), e.getStatus(), e.getJoinedAt());
     }
 }

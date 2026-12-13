@@ -1,4 +1,5 @@
-import { Alert, App, Button, Card, Descriptions, Form, Input, List, Modal, Select, Space, Table, Tag } from 'antd';
+import { Alert, App, Button, Card, Descriptions, Form, Input, List, Modal, Space, Table, Tag } from 'antd';
+import { Select } from '../../components/Select';
 import type { ColumnsType } from 'antd/es/table';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -59,6 +60,7 @@ export function StudentDetailPage() {
             {student.school}
             {student.schoolGrade ? ` · ${student.schoolGrade}` : ''}
           </Descriptions.Item>
+          <Descriptions.Item label="Cấp độ">{student.level?.name ?? '—'}</Descriptions.Item>
           <Descriptions.Item label="Phụ huynh">{student.parentName || '—'}</Descriptions.Item>
           <Descriptions.Item label="SĐT phụ huynh">{student.parentPhone || '—'}</Descriptions.Item>
           <Descriptions.Item label="Ghi chú">{student.note || '—'}</Descriptions.Item>

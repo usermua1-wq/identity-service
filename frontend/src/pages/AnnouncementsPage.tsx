@@ -1,27 +1,12 @@
-import {
-  Button,
-  Card,
-  Checkbox,
-  DatePicker,
-  Descriptions,
-  Drawer,
-  Form,
-  Input,
-  Modal,
-  Progress,
-  Radio,
-  Select,
-  Space,
-  Table,
-  Tag,
-  Typography,
-} from 'antd';
+import { Button, Card, Checkbox, DatePicker, Descriptions, Drawer, Form, Input, Modal, Progress, Radio, Space, Table, Tag, Typography } from 'antd';
+import { Select } from '../components/Select';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { announcementsApi, catalogApi, classesApi, teacherPortalApi } from '../api/endpoints';
 import type { Announcement, AnnouncementInput, AnnouncementScope, AnnouncementStatus } from '../api/types';
 import { useAsync, useRunner } from '../hooks/useAsync';
+import { subjectLabel } from './labels';
 
 const STATUS: Record<AnnouncementStatus, { label: string; color: string }> = {
   SCHEDULED: { label: 'Hẹn giờ', color: 'gold' },
@@ -228,7 +213,7 @@ function ComposeModal({
         )}
         {scope === 'SUBJECT' && (
           <Form.Item name="subjectId" label="Môn" rules={[{ required: true, message: 'Chọn môn' }]}>
-            <Select placeholder="Chọn môn" options={(subjects ?? []).map((s) => ({ value: s.id, label: s.name }))} />
+            <Select placeholder="Chọn môn" options={(subjects ?? []).map((s) => ({ value: s.id, label: subjectLabel(s) }))} />
           </Form.Item>
         )}
         {(scope === 'CLASS' || scope === 'SUBJECT') && (

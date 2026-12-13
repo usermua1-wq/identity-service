@@ -1,51 +1,114 @@
 import { Button, Drawer, Grid, Layout, Menu, Typography } from 'antd';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import type { Role } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { ROLE_LABELS } from '../auth/roles';
 import { NotificationBell } from '../components/NotificationBell';
 
-const MENUS: Record<Role, { key: string; label: string }[]> = {
+type Leaf = { key: string; label: string };
+/** A top-level entry: a page, or a group of pages. Group keys start with "g:" so they never match a route. */
+type Entry = Leaf | { key: string; label: string; children: Leaf[] };
+
+const MESSAGES: Leaf[] = [
+  { key: '/notifications', label: 'Trung tâm thông báo' },
+  { key: '/messages', label: 'Tin nhắn' },
+];
+
+const PERSONAL: Entry = {
+  key: 'g:personal',
+  label: 'Cá nhân',
+  children: [
+    { key: '/profile', label: 'Hồ sơ cá nhân' },
+    { key: '/change-password', label: 'Đổi mật khẩu' },
+  ],
+};
+
+const MENUS: Record<Role, Entry[]> = {
   ADMIN: [
     { key: '/admin', label: 'Tổng quan' },
-    { key: '/admin/classes', label: 'Lớp học' },
-    { key: '/admin/students', label: 'Học sinh' },
-    { key: '/admin/teachers', label: 'Giáo viên' },
-    { key: '/admin/sessions', label: 'Buổi học' },
-    { key: '/admin/absences', label: 'Báo nghỉ & học bù' },
-    { key: '/admin/invoices', label: 'Phiếu thu' },
-    { key: '/admin/debts', label: 'Công nợ' },
-    { key: '/admin/timetable', label: 'Lịch tổng' },
-    { key: '/admin/announcements', label: 'Gửi thông báo' },
+    {
+      key: 'g:training',
+      label: 'Đào tạo',
+      children: [
+        { key: '/admin/classes', label: 'Lớp học' },
+        { key: '/admin/students', label: 'Học sinh' },
+        { key: '/admin/teachers', label: 'Giáo viên' },
+        { key: '/admin/catalog', label: 'Danh mục' },
+      ],
+    },
+    {
+      key: 'g:schedule',
+      label: 'Lịch & buổi học',
+      children: [
+        { key: '/admin/timetable', label: 'Lịch tổng' },
+        { key: '/admin/sessions', label: 'Buổi học' },
+        { key: '/admin/absences', label: 'Báo nghỉ & học bù' },
+      ],
+    },
+    {
+      key: 'g:finance',
+      label: 'Tài chính',
+      children: [
+        { key: '/admin/invoices', label: 'Phiếu thu' },
+        { key: '/admin/debts', label: 'Công nợ' },
+      ],
+    },
+    {
+      key: 'g:messages',
+      label: 'Liên lạc',
+      children: [{ key: '/admin/announcements', label: 'Gửi thông báo' }, ...MESSAGES],
+    },
     { key: '/admin/reports', label: 'Báo cáo' },
-    { key: '/admin/catalog', label: 'Danh mục' },
-    { key: '/admin/users', label: 'Tài khoản' },
-    { key: '/admin/audit-logs', label: 'Nhật ký hệ thống' },
-    { key: '/admin/settings', label: 'Cấu hình' },
-    { key: '/admin/backups', label: 'Sao lưu' },
+    {
+      key: 'g:system',
+      label: 'Hệ thống',
+      children: [
+        { key: '/admin/users', label: 'Tài khoản' },
+        { key: '/admin/audit-logs', label: 'Nhật ký hệ thống' },
+        { key: '/admin/settings', label: 'Cấu hình' },
+        { key: '/admin/backups', label: 'Sao lưu' },
+      ],
+    },
+    PERSONAL,
   ],
   TEACHER: [
     { key: '/teacher', label: 'Lịch dạy' },
     { key: '/teacher/classes', label: 'Lớp của tôi' },
-    { key: '/teacher/announcements', label: 'Thông báo lớp' },
+    {
+      key: 'g:messages',
+      label: 'Liên lạc',
+      children: [{ key: '/teacher/announcements', label: 'Thông báo lớp' }, ...MESSAGES],
+    },
+    PERSONAL,
   ],
   FAMILY: [
-    { key: '/family/schedule', label: 'Lịch học & báo nghỉ' },
-    { key: '/family/attendance', label: 'Điểm danh' },
-    { key: '/family/learning', label: 'Kết quả học tập' },
-    { key: '/family/homework', label: 'Bài tập' },
-    { key: '/family/fees', label: 'Học phí' },
     { key: '/family', label: 'Lớp đang học' },
+    {
+      key: 'g:study',
+      label: 'Học tập',
+      children: [
+        { key: '/family/schedule', label: 'Lịch học & báo nghỉ' },
+        { key: '/family/attendance', label: 'Điểm danh' },
+        { key: '/family/learning', label: 'Kết quả học tập' },
+        { key: '/family/homework', label: 'Bài tập' },
+      ],
+    },
+    { key: '/family/fees', label: 'Học phí' },
+    { key: 'g:messages', label: 'Liên lạc', children: MESSAGES },
+    PERSONAL,
   ],
 };
 
-const COMMON = [
-  { key: '/notifications', label: 'Trung tâm thông báo' },
-  { key: '/messages', label: 'Tin nhắn' },
-  { key: '/profile', label: 'Hồ sơ cá nhân' },
-  { key: '/change-password', label: 'Đổi mật khẩu' },
-];
+/** The page key that best matches the path, and the group it sits in (if any). */
+function findSelected(entries: Entry[], pathname: string) {
+  const leaves = entries.flatMap<{ key: string; group?: string }>((e) =>
+    'children' in e ? e.children.map((c) => ({ key: c.key, group: e.key })) : [{ key: e.key, group: undefined }],
+  );
+  return leaves
+    .filter(({ key }) => pathname === key || pathname.startsWith(key + '/'))
+    .sort((a, b) => b.key.length - a.key.length)[0];
+}
 
 /** Shell for every logged-in page. On small screens the menu moves into a drawer. */
 export function AppLayout() {
@@ -54,22 +117,29 @@ export function AppLayout() {
   const location = useLocation();
   const screens = Grid.useBreakpoint();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [openKeys, setOpenKeys] = useState<string[]>([]);
+
+  const entries = user ? MENUS[user.role] : [];
+  const selected = findSelected(entries, location.pathname);
+  const selectedGroup = selected?.group;
+
+  // Keep the group of the current page open, also when the page was reached by a link elsewhere.
+  useEffect(() => {
+    if (selectedGroup) setOpenKeys((keys) => (keys.includes(selectedGroup) ? keys : [...keys, selectedGroup]));
+  }, [selectedGroup]);
 
   if (!user) return null;
   // A forced password change gets the page on its own, without menus to pages it can't open yet.
   if (user.mustChangePassword) return <Outlet />;
   const isMobile = !screens.lg;
-  const items = [...MENUS[user.role], ...COMMON];
-  const selected = items
-    .map((item) => item.key)
-    .filter((key) => location.pathname === key || location.pathname.startsWith(key + '/'))
-    .sort((a, b) => b.length - a.length)[0];
 
   const menu = (
     <Menu
       mode="inline"
-      selectedKeys={selected ? [selected] : []}
-      items={items}
+      selectedKeys={selected ? [selected.key] : []}
+      openKeys={openKeys}
+      onOpenChange={setOpenKeys}
+      items={entries}
       onClick={({ key }) => {
         setDrawerOpen(false);
         navigate(key);

@@ -1,4 +1,5 @@
-import { Card, Empty, Grid, List, Segmented, Select, Space, Tag, Typography } from 'antd';
+import { Card, Empty, Grid, List, Segmented, Space, Tag, Typography } from 'antd';
+import { Select } from '../../components/Select';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { catalogApi, classesApi, teachersApi } from '../../api/endpoints';

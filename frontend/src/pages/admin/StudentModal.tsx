@@ -1,9 +1,10 @@
-import { Alert, DatePicker, Form, Input, Modal, Select } from 'antd';
+import { Alert, DatePicker, Form, Input, Modal } from 'antd';
+import { Select } from '../../components/Select';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useEffect, useState } from 'react';
-import { studentsApi } from '../../api/endpoints';
+import { catalogApi, studentsApi } from '../../api/endpoints';
 import { errorMessage } from '../../api/errors';
-import type { Student, StudentInput } from '../../api/types';
+import type { Level, School, Student, StudentInput } from '../../api/types';
 import { contactRules } from '../contactRules';
 import { STUDENT_STATUS, options } from '../labels';
 
@@ -22,17 +23,22 @@ export function StudentModal({
   const [form] = Form.useForm<Values>();
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
+  const [levels, setLevels] = useState<Level[]>([]);
+  const [schools, setSchools] = useState<School[]>([]);
 
   useEffect(() => {
     if (!student) return;
+    catalogApi.levels().then(setLevels, (e) => setError(errorMessage(e)));
+    catalogApi.schools().then(setSchools, (e) => setError(errorMessage(e)));
     setError(undefined);
     form.resetFields();
     if (student !== 'new') {
       form.setFieldsValue({
         fullName: student.fullName,
         dob: student.dob ? dayjs(student.dob) : null,
-        school: student.school,
+        schoolId: student.schoolId ?? undefined,
         schoolGrade: student.schoolGrade ?? '',
+        levelId: student.level?.id,
         parentName: student.parentName ?? '',
         parentPhone: student.parentPhone ?? '',
         note: student.note ?? '',
@@ -46,7 +52,12 @@ export function StudentModal({
     setSaving(true);
     setError(undefined);
     try {
-      const body: StudentInput = { ...values, dob: values.dob ? values.dob.format('YYYY-MM-DD') : null };
+      const body: StudentInput = {
+        ...values,
+        dob: values.dob ? values.dob.format('YYYY-MM-DD') : null,
+        // Cleared select gives undefined, which JSON drops; null tells the server to clear the level.
+        levelId: values.levelId ?? null,
+      };
       onSaved(student === 'new' ? await studentsApi.create(body) : await studentsApi.update((student as Student).id, body));
     } catch (e) {
       setError(errorMessage(e));
@@ -74,11 +85,23 @@ export function StudentModal({
         <Form.Item label="Ngày sinh" name="dob">
           <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
         </Form.Item>
-        <Form.Item label="Trường" name="school" rules={[{ required: true, whitespace: true, message: 'Vui lòng nhập tên trường' }]}>
-          <Input />
+        <Form.Item
+          label="Trường"
+          name="schoolId"
+          rules={[{ required: true, message: 'Vui lòng chọn trường' }]}
+          extra="Thiếu trường thì thêm ở Danh mục → Trường học."
+        >
+          <Select
+            showSearch={{ optionFilterProp: 'label' }}
+            placeholder="Chọn trường"
+            options={schools.map((s) => ({ value: s.id, label: s.name }))}
+          />
         </Form.Item>
         <Form.Item label="Lớp ở trường" name="schoolGrade">
           <Input placeholder="VD: 9A2" />
+        </Form.Item>
+        <Form.Item label="Cấp độ" name="levelId" extra="Khi ghi danh, lớp chỉ gợi ý học sinh cùng cấp độ.">
+          <Select allowClear placeholder="Chọn cấp độ" options={levels.map((l) => ({ value: l.id, label: l.name }))} />
         </Form.Item>
         <Form.Item label="Họ tên phụ huynh" name="parentName">
           <Input />

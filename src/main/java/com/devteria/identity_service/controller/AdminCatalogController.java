@@ -1,10 +1,13 @@
 package com.devteria.identity_service.controller;
 
+import com.devteria.identity_service.dto.request.LevelRequest;
 import com.devteria.identity_service.dto.request.NameRequest;
+import com.devteria.identity_service.dto.request.SubjectRequest;
 import com.devteria.identity_service.dto.request.RoomRequest;
 import com.devteria.identity_service.dto.response.ApiResponse;
 import com.devteria.identity_service.dto.response.LevelDTO;
 import com.devteria.identity_service.dto.response.RoomDTO;
+import com.devteria.identity_service.dto.response.SchoolDTO;
 import com.devteria.identity_service.dto.response.SubjectDTO;
 import com.devteria.identity_service.service.CatalogService;
 import jakarta.validation.Valid;
@@ -15,7 +18,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/** AD-03: subjects, levels and rooms. */
+/** AD-03: subjects, levels and rooms; schools added beyond the spec. */
 @RestController
 @RequestMapping("/admin")
 @RequiredArgsConstructor
@@ -29,12 +32,12 @@ public class AdminCatalogController {
     }
 
     @PostMapping("/subjects")
-    ApiResponse<SubjectDTO> createSubject(@RequestBody @Valid NameRequest request) {
+    ApiResponse<SubjectDTO> createSubject(@RequestBody @Valid SubjectRequest request) {
         return ApiResponse.<SubjectDTO>builder().result(catalogService.createSubject(request)).build();
     }
 
     @PutMapping("/subjects/{id}")
-    ApiResponse<SubjectDTO> updateSubject(@PathVariable String id, @RequestBody @Valid NameRequest request) {
+    ApiResponse<SubjectDTO> updateSubject(@PathVariable String id, @RequestBody @Valid SubjectRequest request) {
         return ApiResponse.<SubjectDTO>builder().result(catalogService.updateSubject(id, request)).build();
     }
 
@@ -50,18 +53,39 @@ public class AdminCatalogController {
     }
 
     @PostMapping("/levels")
-    ApiResponse<LevelDTO> createLevel(@RequestBody @Valid NameRequest request) {
+    ApiResponse<LevelDTO> createLevel(@RequestBody @Valid LevelRequest request) {
         return ApiResponse.<LevelDTO>builder().result(catalogService.createLevel(request)).build();
     }
 
     @PutMapping("/levels/{id}")
-    ApiResponse<LevelDTO> updateLevel(@PathVariable String id, @RequestBody @Valid NameRequest request) {
+    ApiResponse<LevelDTO> updateLevel(@PathVariable String id, @RequestBody @Valid LevelRequest request) {
         return ApiResponse.<LevelDTO>builder().result(catalogService.updateLevel(id, request)).build();
     }
 
     @DeleteMapping("/levels/{id}")
     ApiResponse<Void> deleteLevel(@PathVariable String id) {
         catalogService.deleteLevel(id);
+        return ApiResponse.<Void>builder().build();
+    }
+
+    @GetMapping("/schools")
+    ApiResponse<List<SchoolDTO>> getSchools() {
+        return ApiResponse.<List<SchoolDTO>>builder().result(catalogService.getSchools()).build();
+    }
+
+    @PostMapping("/schools")
+    ApiResponse<SchoolDTO> createSchool(@RequestBody @Valid NameRequest request) {
+        return ApiResponse.<SchoolDTO>builder().result(catalogService.createSchool(request)).build();
+    }
+
+    @PutMapping("/schools/{id}")
+    ApiResponse<SchoolDTO> updateSchool(@PathVariable String id, @RequestBody @Valid NameRequest request) {
+        return ApiResponse.<SchoolDTO>builder().result(catalogService.updateSchool(id, request)).build();
+    }
+
+    @DeleteMapping("/schools/{id}")
+    ApiResponse<Void> deleteSchool(@PathVariable String id) {
+        catalogService.deleteSchool(id);
         return ApiResponse.<Void>builder().build();
     }
 

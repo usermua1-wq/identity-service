@@ -15,15 +15,23 @@ public final class AuditSnapshots {
     private AuditSnapshots() {
     }
 
-    public record SubjectSnapshot(String id, String name) {
+    public record SubjectSnapshot(String id, String name, String grade) {
         public static SubjectSnapshot of(Subject subject) {
-            return new SubjectSnapshot(subject.getId(), subject.getName());
+            return new SubjectSnapshot(subject.getId(), subject.getName(),
+                    subject.getGrade() == null ? null : subject.getGrade().name());
         }
     }
 
-    public record LevelSnapshot(String id, String name) {
+    public record LevelSnapshot(String id, String name, String grade) {
         public static LevelSnapshot of(Level level) {
-            return new LevelSnapshot(level.getId(), level.getName());
+            return new LevelSnapshot(level.getId(), level.getName(),
+                    level.getGrade() == null ? null : level.getGrade().name());
+        }
+    }
+
+    public record SchoolSnapshot(String id, String name) {
+        public static SchoolSnapshot of(School school) {
+            return new SchoolSnapshot(school.getId(), school.getName());
         }
     }
 
@@ -42,12 +50,14 @@ public final class AuditSnapshots {
         }
     }
 
-    public record StudentSnapshot(String id, String code, String fullName, LocalDate dob, String school,
-                                  String schoolGrade, String parentName, String parentPhone, String note,
-                                  StudentStatus status) {
+    public record StudentSnapshot(String id, String code, String fullName, LocalDate dob, String schoolId,
+                                  String schoolGrade, String levelId, String parentName, String parentPhone,
+                                  String note, StudentStatus status) {
         public static StudentSnapshot of(Student s) {
-            return new StudentSnapshot(s.getId(), s.getCode(), s.getFullName(), s.getDob(), s.getSchool(),
-                    s.getSchoolGrade(), s.getParentName(), s.getParentPhone(), s.getNote(), s.getStatus());
+            return new StudentSnapshot(s.getId(), s.getCode(), s.getFullName(), s.getDob(),
+                    s.getSchool() == null ? null : s.getSchool().getId(),
+                    s.getSchoolGrade(), s.getLevel() == null ? null : s.getLevel().getId(),
+                    s.getParentName(), s.getParentPhone(), s.getNote(), s.getStatus());
         }
     }
 

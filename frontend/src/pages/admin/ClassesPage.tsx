@@ -1,11 +1,12 @@
-import { Button, Card, Input, Select, Space, Table, Tag, Typography } from 'antd';
+import { Button, Card, Input, Space, Table, Tag, Typography } from 'antd';
+import { Select } from '../../components/Select';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { catalogApi, classesApi, type ClassFilter } from '../../api/endpoints';
 import type { ClassInfo, ClassStatus } from '../../api/types';
 import { useAsync } from '../../hooks/useAsync';
-import { CLASS_STATUS, formatDate, formatSchedule, options } from '../labels';
+import { CLASS_STATUS, formatDate, formatSchedule, options, subjectLabel } from '../labels';
 import { ClassModal } from './ClassModal';
 
 /** AD-05: list and open classes. */
@@ -22,9 +23,7 @@ export function ClassesPage() {
       key: 'name',
       render: (_, c) => (
         <div>
-          <Link to={`/admin/classes/${c.id}`}>
-            <Typography.Text strong>{c.name}</Typography.Text>
-          </Link>
+          <Typography.Text strong>{c.name}</Typography.Text>
           <div>
             <Typography.Text type="secondary">
               {c.subject.name} · {c.level.name}
@@ -48,6 +47,12 @@ export function ClassesPage() {
       dataIndex: 'status',
       render: (s: ClassStatus) => <Tag color={CLASS_STATUS[s].color}>{CLASS_STATUS[s].label}</Tag>,
     },
+    {
+      key: 'actions',
+      width: 100,
+      align: 'right',
+      render: (_, c) => <Button onClick={() => navigate(`/admin/classes/${c.id}`)}>Chi tiết</Button>,
+    },
   ];
 
   return (
@@ -70,7 +75,7 @@ export function ClassesPage() {
         <Select
           allowClear
           placeholder="Môn"
-          options={(subjects ?? []).map((s) => ({ value: s.id, label: s.name }))}
+          options={(subjects ?? []).map((s) => ({ value: s.id, label: subjectLabel(s) }))}
           style={{ width: 150 }}
           onChange={(subjectId?: string) => setFilter((f) => ({ ...f, subjectId, page: 0 }))}
         />
@@ -89,7 +94,6 @@ export function ClassesPage() {
         columns={columns}
         dataSource={data?.items}
         scroll={{ x: true }}
-        onRow={(c) => ({ onDoubleClick: () => navigate(`/admin/classes/${c.id}`) })}
         pagination={{
           current: (data?.page ?? 0) + 1,
           pageSize: data?.size ?? 20,
