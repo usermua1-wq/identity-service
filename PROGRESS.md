@@ -33,10 +33,10 @@ Số test ghi ở các dòng giai đoạn 4 và 5 (199, 209) bị đếm dư. Đ
 ## Việc tiếp theo
 
 1. Xem giao diện giai đoạn 2–5 trên trình duyệt (giai đoạn 5: giáo viên giao bài, nhập điểm cả lớp, công bố, nhận xét sau buổi trên điện thoại; gia đình xem biểu đồ tiến bộ), nhất là màn điểm danh trên điện thoại (bấm thử 20 học sinh, đo thời gian).
-2. Đã merge (fast-forward) giai đoạn 1–4 vào `develop` và push `develop`, `phase-3`, `phase-4` lên remote `identity` (2026-12-12). Nhánh `phase-1`, `phase-2` chỉ có ở máy. Các giai đoạn sau tách nhánh từ `develop`.
+2. Đã merge (fast-forward) giai đoạn 1–4 vào `develop` và push `develop`, `phase-3`, `phase-4` lên remote `origin` (`https://github.com/usermua1-wq/identity-service.git`) (2026-12-12). Nhánh `phase-1`, `phase-2` chỉ có ở máy. Các giai đoạn sau tách nhánh từ `develop`.
 3. Xem lại các quyết định "tôi tự quyết" của giai đoạn 3, 4 và 5 ở dưới.
-4. Đã merge (fast-forward) giai đoạn 5 vào `develop` và push `develop`, `phase-5` lên remote `identity` (2026-12-12).
-5. Đã merge (fast-forward) giai đoạn 6 vào `develop` và push `develop`, `phase-6` lên remote `identity` (2026-12-12). Xem giao diện: gửi thông báo (hẹn giờ, xem tỉ lệ đã đọc), tin nhắn trên điện thoại, Cấu hình, Sao lưu, Báo cáo kèm nút Xuất Excel.
+4. Đã merge (fast-forward) giai đoạn 5 vào `develop` và push `develop`, `phase-5` lên remote `origin` (2026-12-12).
+5. Đã merge (fast-forward) giai đoạn 6 vào `develop` và push `develop`, `phase-6` lên remote `origin` (2026-12-12). Xem giao diện: gửi thông báo (hẹn giờ, xem tỉ lệ đã đọc), tin nhắn trên điện thoại, Cấu hình, Sao lưu, Báo cáo kèm nút Xuất Excel.
 6. Muốn gửi email thật: điền `spring.mail.*` (máy chủ SMTP) trong `application.yaml` và đặt `app.mail.enabled: true`.
 7. Còn để sau: import Excel học sinh / giáo viên (người dùng chọn để sau).
 
