@@ -67,10 +67,11 @@ export function ClassesPage() {
       </Space>
       <Space wrap style={{ marginBottom: 16 }}>
         <Input.Search
+          enterButton="Tìm kiếm"
           allowClear
           placeholder="Tìm theo tên lớp"
           onSearch={(q) => setFilter((f) => ({ ...f, q: q || undefined, page: 0 }))}
-          style={{ width: 220 }}
+          style={{ width: 320, maxWidth: '100%' }}
         />
         <Select
           allowClear

@@ -73,10 +73,11 @@ export function StudentsPage() {
       </Space>
       <Space wrap style={{ marginBottom: 16 }}>
         <Input.Search
+          enterButton="Tìm kiếm"
           allowClear
           placeholder="Tìm theo tên, mã HS, SĐT phụ huynh"
           onSearch={(q) => setFilter((f) => ({ ...f, q: q || undefined, page: 0 }))}
-          style={{ width: 280 }}
+          style={{ width: 370, maxWidth: '100%' }}
         />
         <Select
           allowClear

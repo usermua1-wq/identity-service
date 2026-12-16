@@ -166,10 +166,11 @@ export function UsersPage() {
       </Space>
       <Space wrap style={{ marginBottom: 16 }}>
         <Input.Search
+          enterButton="Tìm kiếm"
           allowClear
           placeholder="Tìm theo tên, SĐT, email"
           onSearch={(q) => setFilter((f) => ({ ...f, q: q || undefined, page: 0 }))}
-          style={{ width: 240 }}
+          style={{ width: 340, maxWidth: '100%' }}
         />
         <Select
           allowClear

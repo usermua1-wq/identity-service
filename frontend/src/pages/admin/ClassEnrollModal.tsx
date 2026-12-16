@@ -215,9 +215,10 @@ export function ClassEnrollModal({
       <Space style={{ width: '100%', justifyContent: 'space-between', marginBottom: 12 }} wrap>
         <Space wrap>
           <Input.Search
+            enterButton="Tìm kiếm"
             allowClear
             placeholder="Tìm theo tên, mã HS, SĐT phụ huynh"
-            style={{ width: 300 }}
+            style={{ width: 400, maxWidth: '100%' }}
             onSearch={(value) => {
               setQ(value || undefined);
               setPage(0);

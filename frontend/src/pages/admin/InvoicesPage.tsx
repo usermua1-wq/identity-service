@@ -142,13 +142,14 @@ export function InvoicesPage() {
           }}
         />
         <Input.Search
+          enterButton="Tìm kiếm"
           allowClear
           placeholder="Tên, mã học sinh, mã phiếu"
           onSearch={(v) => {
             setQ(v.trim());
             setPage(0);
           }}
-          style={{ width: 240 }}
+          style={{ width: 340, maxWidth: '100%' }}
         />
       </Space>
       <Typography.Paragraph type="secondary">
