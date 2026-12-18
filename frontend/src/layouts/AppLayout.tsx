@@ -42,6 +42,7 @@ const MENUS: Record<Role, Entry[]> = {
       label: 'Lịch & buổi học',
       children: [
         { key: '/admin/timetable', label: 'Lịch tổng' },
+        { key: '/admin/registrations', label: 'Đăng ký giờ dạy' },
         { key: '/admin/sessions', label: 'Buổi học' },
         { key: '/admin/absences', label: 'Báo nghỉ & học bù' },
       ],
@@ -75,6 +76,7 @@ const MENUS: Record<Role, Entry[]> = {
   TEACHER: [
     { key: '/teacher', label: 'Lịch dạy' },
     { key: '/teacher/classes', label: 'Lớp của tôi' },
+    { key: '/teacher/registrations', label: 'Đăng ký giờ dạy' },
     {
       key: 'g:messages',
       label: 'Liên lạc',

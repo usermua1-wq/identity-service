@@ -1,7 +1,7 @@
 package com.devteria.identity_service.service;
 
 import com.devteria.identity_service.dto.request.ClassRequest;
-import com.devteria.identity_service.dto.request.ScheduleSlotRequest;
+import com.devteria.identity_service.dto.request.ClassUpdateRequest;
 import com.devteria.identity_service.dto.response.ClassDTO;
 import com.devteria.identity_service.dto.response.EnrollmentDTO;
 import com.devteria.identity_service.dto.response.PageDTO;
@@ -16,6 +16,7 @@ import com.devteria.identity_service.exception.ErrorCode;
 import com.devteria.identity_service.repository.*;
 import com.devteria.identity_service.service.AuditSnapshots.ClassSnapshot;
 import com.devteria.identity_service.service.AuditSnapshots.EnrollmentSnapshot;
+import com.devteria.identity_service.service.AuditSnapshots.TeachingRegistrationSnapshot;
 import com.devteria.identity_service.service.Schedules.Slot;
 import com.devteria.identity_service.util.Texts;
 import jakarta.persistence.criteria.Predicate;
@@ -36,16 +37,17 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 
-/** AD-05: open, edit and close classes with a fixed weekly schedule (BR-04). Admin only. */
+/**
+ * AD-05: open, edit and close classes with a fixed weekly schedule (BR-04). Admin only. Since 2026-12-18 a class is
+ * opened from a teacher's teaching registration, which gives its teacher, subject, level, dates and schedule.
+ */
 @Service
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 @PreAuthorize("hasRole('ADMIN')")
 public class ClassService {
     ClassRepository classRepository;
-    SubjectRepository subjectRepository;
-    LevelRepository levelRepository;
-    TeacherRepository teacherRepository;
+    TeachingRegistrationRepository registrationRepository;
     RoomRepository roomRepository;
     EnrollmentRepository enrollmentRepository;
     ScheduleRules scheduleRules;
@@ -53,18 +55,30 @@ public class ClassService {
     AuditService auditService;
     Clock clock;
 
+    /**
+     * Opens a class from a teaching registration (beyond the spec, 2026-12-18): the class takes the registration's
+     * teacher, subject, level, dates and weekly schedule. A registration opens one class at most.
+     */
     @Transactional
     public ClassDTO createClass(ClassRequest request) {
-        Subject subject = findSubject(request.subjectId());
-        Level level = findLevel(request.levelId());
-        Teacher teacher = findTeacher(request.teacherId());
+        TeachingRegistration registration = registrationRepository.findById(request.registrationId())
+                .orElseThrow(() -> new AppException(ErrorCode.REGISTRATION_NOT_FOUND));
+        if (registration.getClazz() != null) {
+            throw new AppException(ErrorCode.REGISTRATION_USED);
+        }
+        if (registration.getEndDate().isBefore(LocalDate.now(clock))) {
+            throw new AppException(ErrorCode.REGISTRATION_EXPIRED);
+        }
+        Subject subject = registration.getSubject();
+        Level level = registration.getLevel();
+        Teacher teacher = registration.getTeacher();
         Room room = findRoom(request.roomId());
-        List<Slot> slots = toSlots(request.schedules());
+        List<Slot> slots = slotsOf(registration);
         checkTeacher(teacher, subject);
         checkStage(subject, level);
-        checkBasics(request, room, slots);
-        scheduleRules.checkTeacherAndRoomFree(null, teacher.getId(), room.getId(), request.startDate(),
-                request.endDate(), slots);
+        checkBasics(registration.getStartDate(), registration.getEndDate(), request.maxStudents(), room, slots);
+        scheduleRules.checkTeacherAndRoomFree(null, teacher.getId(), room.getId(), registration.getStartDate(),
+                registration.getEndDate(), slots);
 
         Clazz clazz = Clazz.builder()
                 .name(request.name().trim())
@@ -72,71 +86,48 @@ public class ClassService {
                 .level(level)
                 .teacher(teacher)
                 .room(room)
-                .startDate(request.startDate())
-                .endDate(request.endDate())
+                .startDate(registration.getStartDate())
+                .endDate(registration.getEndDate())
                 .maxStudents(request.maxStudents())
                 .build();
         replaceSchedules(clazz, slots);
         classRepository.save(clazz);
         auditService.record(AuditAction.CREATE, AuditService.CLASSES_TABLE, clazz.getId(), null, ClassSnapshot.of(clazz));
+
+        TeachingRegistrationSnapshot before = TeachingRegistrationSnapshot.of(registration);
+        registration.setClazz(clazz);
+        registrationRepository.save(registration);
+        auditService.record(AuditAction.UPDATE, AuditService.TEACHING_REGISTRATIONS_TABLE, registration.getId(), before,
+                TeachingRegistrationSnapshot.of(registration));
         sessionGenerator.generateAhead(clazz.getId());
         return toDTO(clazz);
     }
 
-    /**
-     * Edits a class that isn't closed. When the dates or the schedule change, every student in the class
-     * must still have no time clash with their other classes (BR-03).
-     */
+    /** Edits a class that isn't closed: name, room and size. Its times come from its registration and stay. */
     @Transactional
-    public ClassDTO updateClass(String classId, ClassRequest request) {
+    public ClassDTO updateClass(String classId, ClassUpdateRequest request) {
         Clazz clazz = findClass(classId);
         if (clazz.isClosed()) {
             throw new AppException(ErrorCode.CLASS_CLOSED);
         }
-        Subject subject = findSubject(request.subjectId());
-        Level level = findLevel(request.levelId());
-        Teacher teacher = findTeacher(request.teacherId());
         Room room = findRoom(request.roomId());
-        List<Slot> slots = toSlots(request.schedules());
-        if (!teacher.getId().equals(clazz.getTeacher().getId()) || !subject.getId().equals(clazz.getSubject().getId())) {
-            checkTeacher(teacher, subject);
-        }
-        if (!subject.getId().equals(clazz.getSubject().getId()) || !level.getId().equals(clazz.getLevel().getId())) {
-            checkStage(subject, level);
-        }
-        checkBasics(request, room, slots);
+        List<Slot> slots = Schedules.slots(clazz.getSchedules());
+        checkBasics(clazz.getStartDate(), clazz.getEndDate(), request.maxStudents(), room, slots);
         long seated = enrollmentRepository.countByClazzIdAndStatusIn(classId, ScheduleRules.SEATED);
         if (request.maxStudents() < seated) {
             throw new AppException(ErrorCode.MAX_STUDENTS_BELOW_ENROLLED);
         }
-        scheduleRules.checkTeacherAndRoomFree(classId, teacher.getId(), room.getId(), request.startDate(),
-                request.endDate(), slots);
-        boolean timesChanged = !request.startDate().equals(clazz.getStartDate())
-                || !request.endDate().equals(clazz.getEndDate())
-                || !sameSlots(Schedules.slots(clazz.getSchedules()), slots);
-        if (timesChanged) {
-            for (Enrollment enrollment : enrollmentRepository.findByClassId(classId, ScheduleRules.SEATED)) {
-                Student student = enrollment.getStudent();
-                scheduleRules.checkStudentFree(student.getId(), student.getFullName(),
-                        ScheduleRules.later(request.startDate(), enrollment.getJoinedAt()), request.endDate(), slots,
-                        classId, null);
-            }
+        if (!room.getId().equals(clazz.getRoom().getId())) {
+            scheduleRules.checkTeacherAndRoomFree(classId, clazz.getTeacher().getId(), room.getId(),
+                    clazz.getStartDate(), clazz.getEndDate(), slots);
         }
 
         Teacher oldTeacher = clazz.getTeacher();
         Room oldRoom = clazz.getRoom();
         ClassSnapshot before = ClassSnapshot.of(clazz);
         clazz.setName(request.name().trim());
-        clazz.setSubject(subject);
-        clazz.setLevel(level);
-        clazz.setTeacher(teacher);
         clazz.setRoom(room);
-        clazz.setStartDate(request.startDate());
-        clazz.setEndDate(request.endDate());
         clazz.setMaxStudents(request.maxStudents());
-        if (timesChanged) {
-            replaceSchedules(clazz, slots);
-        }
         classRepository.save(clazz);
         auditService.record(AuditAction.UPDATE, AuditService.CLASSES_TABLE, classId, before, ClassSnapshot.of(clazz));
         sessionGenerator.onClassChanged(clazz, oldTeacher, oldRoom);
@@ -250,23 +241,21 @@ public class ClassService {
         }
     }
 
-    private static void checkBasics(ClassRequest request, Room room, List<Slot> slots) {
-        if (request.endDate().isBefore(request.startDate())) {
+    private static void checkBasics(LocalDate start, LocalDate end, int maxStudents, Room room, List<Slot> slots) {
+        if (end.isBefore(start)) {
             throw new AppException(ErrorCode.DATE_RANGE_INVALID);
         }
-        if (request.maxStudents() > room.getCapacity()) {
+        if (maxStudents > room.getCapacity()) {
             throw new AppException(ErrorCode.MAX_STUDENTS_EXCEEDS_ROOM);
         }
         Schedules.validate(slots);
     }
 
-    private static List<Slot> toSlots(List<ScheduleSlotRequest> requests) {
-        return requests.stream().map(r -> new Slot(r.weekday(), r.startTime(), r.endTime())).toList();
-    }
-
-    private static boolean sameSlots(List<Slot> a, List<Slot> b) {
-        Comparator<Slot> order = Comparator.comparingInt(Slot::weekday).thenComparing(Slot::start);
-        return a.stream().sorted(order).toList().equals(b.stream().sorted(order).toList());
+    /** The weekly slots of a registration: each weekday at its time of day. */
+    static List<Slot> slotsOf(TeachingRegistration registration) {
+        return registration.getWeekdays().stream()
+                .map(d -> new Slot(d, registration.getStartTime(), registration.getEndTime()))
+                .toList();
     }
 
     private static void replaceSchedules(Clazz clazz, List<Slot> slots) {
@@ -283,18 +272,6 @@ public class ClassService {
 
     Clazz findClass(String id) {
         return classRepository.findById(id).orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
-    }
-
-    private Subject findSubject(String id) {
-        return subjectRepository.findById(id).orElseThrow(() -> new AppException(ErrorCode.SUBJECT_NOT_FOUND));
-    }
-
-    private Level findLevel(String id) {
-        return levelRepository.findById(id).orElseThrow(() -> new AppException(ErrorCode.LEVEL_NOT_FOUND));
-    }
-
-    private Teacher findTeacher(String id) {
-        return teacherRepository.findById(id).orElseThrow(() -> new AppException(ErrorCode.TEACHER_NOT_FOUND));
     }
 
     private Room findRoom(String id) {

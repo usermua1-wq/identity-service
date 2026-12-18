@@ -22,6 +22,16 @@ public final class AuditSnapshots {
         }
     }
 
+    public record TeachingRegistrationSnapshot(String id, String teacherId, String levelId, String subjectId,
+                                               LocalTime startTime, LocalTime endTime, List<Integer> weekdays,
+                                               LocalDate startDate, LocalDate endDate, String classId) {
+        public static TeachingRegistrationSnapshot of(TeachingRegistration r) {
+            return new TeachingRegistrationSnapshot(r.getId(), r.getTeacher().getId(), r.getLevel().getId(),
+                    r.getSubject().getId(), r.getStartTime(), r.getEndTime(), List.copyOf(r.getWeekdays()),
+                    r.getStartDate(), r.getEndDate(), r.getClazz() == null ? null : r.getClazz().getId());
+        }
+    }
+
     public record LevelSnapshot(String id, String name, String grade) {
         public static LevelSnapshot of(Level level) {
             return new LevelSnapshot(level.getId(), level.getName(),

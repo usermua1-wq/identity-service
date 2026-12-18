@@ -1,6 +1,7 @@
 package com.devteria.identity_service.controller;
 
 import com.devteria.identity_service.dto.request.ClassRequest;
+import com.devteria.identity_service.dto.request.ClassUpdateRequest;
 import com.devteria.identity_service.dto.response.*;
 import com.devteria.identity_service.enums.ClassStatus;
 import com.devteria.identity_service.service.ClassService;
@@ -46,7 +47,7 @@ public class AdminClassController {
     }
 
     @PutMapping("/classes/{classId}")
-    ApiResponse<ClassDTO> updateClass(@PathVariable String classId, @RequestBody @Valid ClassRequest request) {
+    ApiResponse<ClassDTO> updateClass(@PathVariable String classId, @RequestBody @Valid ClassUpdateRequest request) {
         return ApiResponse.<ClassDTO>builder().result(classService.updateClass(classId, request)).build();
     }
 

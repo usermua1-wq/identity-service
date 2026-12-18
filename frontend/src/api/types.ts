@@ -175,16 +175,50 @@ export interface ClassInfo {
   schedules: ScheduleSlot[];
 }
 
+/** Open a class from a teaching registration (teacher, subject, level, dates and schedule come from it). */
 export interface ClassInput {
   name: string;
-  subjectId: string;
-  levelId: string;
-  teacherId: string;
+  registrationId: string;
   roomId: string;
+  maxStudents: number;
+}
+
+/** Edit a class: its hours come from its registration, so only these change. */
+export interface ClassUpdateInput {
+  name: string;
+  roomId: string;
+  maxStudents: number;
+}
+
+export type RegistrationStatus = 'OPEN' | 'USED' | 'EXPIRED';
+
+/** A teacher's registered teaching time (beyond the spec): each weekday is one session a week. */
+export interface TeachingRegistration {
+  id: string;
+  teacherId: string;
+  teacherName: string;
+  level: Level;
+  subject: Subject;
+  startTime: string;
+  endTime: string;
+  weekdays: number[];
   startDate: string;
   endDate: string;
-  maxStudents: number;
-  schedules: ScheduleSlot[];
+  status: RegistrationStatus;
+  classId?: string | null;
+  className?: string | null;
+}
+
+export interface RegistrationInput {
+  /** Admin only: the teacher registered for. */
+  teacherId?: string;
+  levelId: string;
+  subjectId: string;
+  startTime: string;
+  endTime: string;
+  weekdays: number[];
+  startDate: string;
+  endDate: string;
 }
 
 export interface Enrollment {

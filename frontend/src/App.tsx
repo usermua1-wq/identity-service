@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { useRef, useState, type ReactNode } from 'react';
+import { Navigate, Route, Routes, matchPath, useLocation, useNavigate, type Location } from 'react-router-dom';
+import { DetailClosedContext, DetailModal } from './components/DetailModal';
+import { RegistrationsPage } from './pages/RegistrationsPage';
 import type { Role } from './api/types';
 import { useAuth } from './auth/AuthContext';
 import { RequireAuth } from './auth/RequireAuth';
@@ -52,9 +54,43 @@ function RootRedirect() {
 
 const only = (roles: Role[], page: ReactNode) => <RequireAuth roles={roles}>{page}</RequireAuth>;
 
+/**
+ * Detail screens. Opened from another screen of the app, they show in a wide popup over that screen, which stays
+ * as it was (filters, page) and comes back when the popup closes. Opened directly (a pasted link, a reload) they
+ * show as a full page. The receipt stays a full page so it prints cleanly.
+ */
+const DETAIL_ROUTES: { path: string; element: ReactNode }[] = [
+  { path: '/admin/students/:studentId', element: only(['ADMIN'], <StudentDetailPage />) },
+  { path: '/admin/classes/:classId', element: only(['ADMIN'], <ClassDetailPage />) },
+  { path: '/admin/sessions/:sessionId', element: only(['ADMIN'], <SessionDetailPage />) },
+  { path: '/admin/invoices/:invoiceId', element: only(['ADMIN'], <InvoiceDetailPage />) },
+  { path: '/teacher/homework/:homeworkId', element: only(['TEACHER'], <HomeworkDetailView mode="teacher" />) },
+  { path: '/teacher/tests/:testId', element: only(['TEACHER'], <TestDetailView mode="teacher" />) },
+  { path: '/admin/homework/:homeworkId', element: only(['ADMIN'], <HomeworkDetailView mode="admin" />) },
+  { path: '/admin/tests/:testId', element: only(['ADMIN'], <TestDetailView mode="admin" />) },
+  { path: '/teacher/sessions/:sessionId', element: only(['TEACHER'], <TeacherSessionPage />) },
+  { path: '/teacher/classes/:classId', element: only(['TEACHER'], <ClassStudentsPage />) },
+];
+
+const isDetail = (pathname: string) => DETAIL_ROUTES.some((r) => matchPath(r.path, pathname));
+
 export function App() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  // The last non-detail screen; a detail opened from it shows in a popup over it.
+  const lastPage = useRef<Location | null>(null);
+  const detail = isDetail(location.pathname);
+  if (!detail) lastPage.current = location;
+  const background = detail ? lastPage.current : null;
+  const [closed, setClosed] = useState(0);
+  const closeDetail = (to: Location) => {
+    setClosed((n) => n + 1);
+    navigate(to);
+  };
+
   return (
-    <Routes>
+    <DetailClosedContext.Provider value={closed}>
+    <Routes location={background ?? location}>
       <Route path="/login" element={<LoginPage />} />
       <Route
         element={
@@ -71,10 +107,10 @@ export function App() {
         <Route path="/admin/catalog" element={only(['ADMIN'], <CatalogPage />)} />
         <Route path="/admin/teachers" element={only(['ADMIN'], <TeachersPage />)} />
         <Route path="/admin/students" element={only(['ADMIN'], <StudentsPage />)} />
-        <Route path="/admin/students/:studentId" element={only(['ADMIN'], <StudentDetailPage />)} />
         <Route path="/admin/classes" element={only(['ADMIN'], <ClassesPage />)} />
-        <Route path="/admin/classes/:classId" element={only(['ADMIN'], <ClassDetailPage />)} />
         <Route path="/admin/timetable" element={only(['ADMIN'], <TimetablePage />)} />
+        <Route path="/admin/registrations" element={only(['ADMIN'], <RegistrationsPage mode="admin" />)} />
+        <Route path="/teacher/registrations" element={only(['TEACHER'], <RegistrationsPage mode="teacher" />)} />
         <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/messages" element={<MessagesPage />} />
         <Route path="/admin/announcements" element={only(['ADMIN'], <AnnouncementsPage mode="admin" />)} />
@@ -82,29 +118,36 @@ export function App() {
         <Route path="/admin/settings" element={only(['ADMIN'], <SettingsPage />)} />
         <Route path="/admin/backups" element={only(['ADMIN'], <BackupsPage />)} />
         <Route path="/admin/sessions" element={only(['ADMIN'], <SessionsPage />)} />
-        <Route path="/admin/sessions/:sessionId" element={only(['ADMIN'], <SessionDetailPage />)} />
         <Route path="/admin/absences" element={only(['ADMIN'], <AbsencesPage />)} />
         <Route path="/admin/reports" element={only(['ADMIN'], <ReportsPage />)} />
         <Route path="/admin/invoices" element={only(['ADMIN'], <InvoicesPage />)} />
-        <Route path="/admin/invoices/:invoiceId" element={only(['ADMIN'], <InvoiceDetailPage />)} />
         <Route path="/admin/receipts/:paymentId" element={only(['ADMIN'], <ReceiptPage />)} />
         <Route path="/admin/debts" element={only(['ADMIN'], <DebtsPage />)} />
         <Route path="/family/fees" element={only(['FAMILY'], <FamilyFeesPage />)} />
         <Route path="/family/learning" element={only(['FAMILY'], <FamilyLearningPage />)} />
         <Route path="/family/homework" element={only(['FAMILY'], <FamilyHomeworkPage />)} />
-        <Route path="/teacher/homework/:homeworkId" element={only(['TEACHER'], <HomeworkDetailView mode="teacher" />)} />
-        <Route path="/teacher/tests/:testId" element={only(['TEACHER'], <TestDetailView mode="teacher" />)} />
-        <Route path="/admin/homework/:homeworkId" element={only(['ADMIN'], <HomeworkDetailView mode="admin" />)} />
-        <Route path="/admin/tests/:testId" element={only(['ADMIN'], <TestDetailView mode="admin" />)} />
+        {DETAIL_ROUTES.map((r) => (
+          <Route key={r.path} path={r.path} element={r.element} />
+        ))}
         <Route path="/teacher" element={only(['TEACHER'], <TeacherSchedulePage />)} />
-        <Route path="/teacher/sessions/:sessionId" element={only(['TEACHER'], <TeacherSessionPage />)} />
         <Route path="/teacher/classes" element={only(['TEACHER'], <MyClassesPage />)} />
-        <Route path="/teacher/classes/:classId" element={only(['TEACHER'], <ClassStudentsPage />)} />
         <Route path="/family" element={only(['FAMILY'], <FamilyHomePage />)} />
         <Route path="/family/schedule" element={only(['FAMILY'], <FamilySchedulePage />)} />
         <Route path="/family/attendance" element={only(['FAMILY'], <FamilyAttendancePage />)} />
       </Route>
       <Route path="*" element={<RootRedirect />} />
     </Routes>
+    {background && (
+      <Routes>
+        {DETAIL_ROUTES.map((r) => (
+          <Route
+            key={r.path}
+            path={r.path}
+            element={<DetailModal onClose={() => closeDetail(background)}>{r.element}</DetailModal>}
+          />
+        ))}
+      </Routes>
+    )}
+    </DetailClosedContext.Provider>
   );
 }

@@ -14,6 +14,8 @@ import java.util.Optional;
 public interface AccountStudentRepository extends JpaRepository<AccountStudent, Long> {
     boolean existsByUserIdAndStudentId(String userId, String studentId);
 
+    boolean existsByStudentId(String studentId);
+
     Optional<AccountStudent> findByUserIdAndStudentId(String userId, String studentId);
 
     @Query("select a from AccountStudent a join fetch a.user where a.student.id = :studentId order by a.createdAt")

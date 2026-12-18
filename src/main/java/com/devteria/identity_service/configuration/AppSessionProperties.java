@@ -21,5 +21,7 @@ public record AppSessionProperties(
         @DefaultValue("24h") Duration attendanceEditWindow,
         @DefaultValue("2") int maxMakeupsPerMonth,
         @DefaultValue("0m") Duration absenceNoticeLead,
-        @DefaultValue("true") boolean generateOnStartup) {
+        @DefaultValue("true") boolean generateOnStartup,
+        /** How far ahead a teacher may register teaching time: the end date is at most today plus this many months. */
+        @DefaultValue("3") int registrationMonthsAhead) {
 }

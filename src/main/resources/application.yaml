@@ -39,6 +39,7 @@ app:
     max-makeups-per-month: 2      # BR-07: số buổi bù tối đa / học sinh / lớp / tháng
     absence-notice-lead: 0m       # BR-06: phải báo nghỉ trước giờ bắt đầu buổi ít nhất bao lâu
     generate-on-startup: true     # AD-06: cũng sinh buổi một lần khi khởi động
+    registration-months-ahead: 3  # giáo viên đăng ký giờ dạy trước tối đa 3 tháng (ngày kết thúc ≤ hôm nay + 3 tháng)
   fees:
     generate-cron: "0 0 2 * * *"  # AD-10: job chạy 2h sáng mỗi ngày, lập phiếu DRAFT vào ngày invoice-day
     invoice-day: 1                # ngày lập phiếu trong tháng (Admin đổi được ở màn Cấu hình)
@@ -77,4 +78,4 @@ app:
     admin-username: admin     # tài khoản ADMIN đầu tiên, tạo khi chưa có ADMIN nào
     admin-password: admin     # bắt buộc đổi ở lần đăng nhập đầu
   demo-data:
-    enabled: true             # máy dev: lúc khởi động tự thêm dữ liệu mẫu còn thiếu (trường, cấp độ, môn, học sinh lớp 6–12); tắt trên máy thật
+    enabled: false            # tắt từ 2026-12-18 (dữ liệu làm lại từ đầu). Bật true để lúc khởi động tự thêm dữ liệu mẫu còn thiếu; seeder tạo lớp kiểu cũ, không có đăng ký giờ dạy

@@ -2,20 +2,13 @@
 
 Đọc file này ở đầu mỗi phiên làm việc và cập nhật ở cuối phiên. Đặc tả ở `spec/`, hướng dẫn kỹ thuật ở `CLAUDE.md`.
 
-## ⭐ Tài khoản chạy thử (MySQL local, cập nhật 2026-12-12)
+## ⭐ Tài khoản chạy thử (MySQL local, cập nhật 2026-12-18)
 
-> **Mở http://localhost:5173.** Chỉ mật khẩu Admin là đã biết. Các tài khoản còn lại: đăng nhập Admin → **Tài khoản** → **Đặt lại mật khẩu** để lấy mật khẩu tạm; lần đăng nhập đầu sẽ bắt đổi mật khẩu.
+> **Mở http://localhost:5173.** Ngày 2026-12-18 dữ liệu đã được **xóa sạch làm lại** theo yêu cầu (bản sao lưu trước khi xóa: `backups/before-reset-2026-12-18.sql`, không có trong git). Chỉ còn tài khoản Admin; danh mục (môn, cấp độ, phòng, trường) và cấu hình vẫn giữ. Dữ liệu mẫu tự nạp đã tắt (`app.demo-data.enabled: false`).
 
-| Vai trò | Tên đăng nhập | Mật khẩu | Là ai / dùng để thử gì |
+| Vai trò | Tên đăng nhập | Mật khẩu | Ghi chú |
 | --- | --- | --- | --- |
-| **ADMIN** | **`admin`** | **`Admin@12345`** | Quản trị toàn bộ |
-| **TEACHER** | **`0902000001`** | đặt lại để lấy mật khẩu tạm | Trần Thị Hoa, dạy **Toán 9 – Ca tối A** (T2–T4–T6, 18:00) |
-| **TEACHER** | **`0902000002`** | đặt lại để lấy mật khẩu tạm | Lê Văn Nam, dạy **Lý 9 – Ca tối** (T3–T5, 18:00) |
-| **TEACHER** | **`0903000001`** … **`0903000008`** | **`Teacher@123`** | 8 giáo viên mẫu do `DemoDataSeeder` tạo, mỗi người 1–4 lớp (VD `0903000001` Phạm Minh Tuấn: Toán 6A, Toán 7A, Toán 10A) |
-| TEACHER | `0901234567` | chưa rõ, đặt lại nếu cần | Nguyễn Văn Giáo (demo), chưa có lớp |
-| **FAMILY** | **`0912345001`** | đặt lại để lấy mật khẩu tạm | Nguyễn Văn Bình, phụ huynh của **HS00001 Nguyễn Minh An** và **HS00002 Nguyễn Minh Châu** (có nút chọn con) |
-
-Nhận xét sau buổi chỉ viết được khi buổi học đã bắt đầu (lớp mẫu học buổi tối). Lớp Toán 9 chưa có mức học phí: muốn thử phiếu thu thì thêm mức phí ở chi tiết lớp trước.
+| **ADMIN** | **`admin`** | **`Admin@12345`** | Quản trị toàn bộ. Tạo giáo viên ở Đào tạo → Giáo viên, học sinh ở Đào tạo → Học sinh. |
 
 ## Trạng thái
 
@@ -68,6 +61,10 @@ Số test ghi ở các dòng giai đoạn 4 và 5 (199, 209) bị đếm dư. Đ
 - **Cấp học của cấp độ và form Mở lớp (người dùng yêu cầu ngày 2026-12-13):** `Level.grade` (THCS/THPT, tùy chọn, sửa ở Danh mục → Cấp độ). Dữ liệu: Lớp 6–9 và Luyện thi vào 10 là THCS; Lớp 10–12 và Đại học là THPT. Form Mở lớp: chọn Cấp độ trước, rồi mới mở ô Môn (chỉ môn cùng cấp học hoặc môn chung) và Giáo viên (dạy được môn đó). Server cũng chặn (1096) khi tạo lớp, hoặc khi sửa lớp mà đổi môn/cấp độ; lớp cũ không bị kiểm lại. Lớp "Lý 9 – Ca tối" có sẵn đang là Lớp 9 (THCS) + Vật lý (THPT), giữ nguyên.
 - **Popup ghi danh từ lớp (người dùng chốt ngày 2026-12-13):** bỏ công tắc lọc. Popup hiện nhãn cấp độ của lớp và chỉ liệt kê học sinh có cấp độ cùng cấp học (GRADE) với cấp độ lớp, qua tham số `levelGrade` của `GET /admin/students`; cấp độ chưa có GRADE thì lọc đúng cấp độ đó. Học sinh chưa đặt cấp độ không hiện.
 - **Dữ liệu mẫu tự nạp khi khởi động (người dùng yêu cầu ngày 2026-12-13):** `DemoDataSeeder`, bật bằng `app.demo-data.enabled` (mặc định `true` trong `application.yaml`, tắt trong test). Máy khác pull về và chạy backend sẽ tự có: 2 trường, 9 cấp độ có GRADE, 27 môn THCS/THPT, học sinh lớp 6–12 (10–17 em mỗi khối, tên cố định theo seed), phòng P201–P206, 8 giáo viên và 16 lớp (lịch không trùng, mỗi lớp mới nhận tối đa 10 học sinh cùng cấp độ chưa có lớp nào, có sẵn buổi học sắp tới). Chỉ thêm phần còn thiếu, không tạo trùng, không ghi nhật ký audit. Trên máy thật phải đặt `enabled: false`.
+- **Đăng ký giờ dạy và mở lớp từ đăng ký (người dùng chốt ngày 2026-12-18):** giáo viên tự đăng ký giờ dạy (cổng giáo viên → Đăng ký giờ dạy): cấp độ, môn mình dạy được (cùng cấp học với cấp độ), giờ bắt đầu – kết thúc, các thứ trong tuần (mỗi thứ = 1 buổi/tuần) và khoảng ngày; ngày bắt đầu không trước hôm nay, ngày kết thúc ≤ hôm nay + 3 tháng (`app.sessions.registration-months-ahead`); không được trùng giờ với đăng ký khác của chính mình (1102). Admin xem đăng ký của mọi giáo viên, đăng ký thay được (Lịch & buổi học → Đăng ký giờ dạy). **Mở lớp** giờ chọn một đăng ký: giáo viên, môn, cấp độ, ngày và lịch tuần lấy từ đó; Admin chỉ nhập tên lớp, phòng, sĩ số. 1 đăng ký = 1 lớp; đăng ký đã mở lớp không sửa/xóa được; đăng ký hết hạn không mở lớp được. **Sửa lớp** chỉ đổi tên, phòng, sĩ số. Màn Buổi học giữ nguyên. Entity `TeachingRegistration` (bảng `teaching_registrations`, `teaching_registration_days`), lỗi 1098–1103. Các test giai đoạn 2–6 vẫn mô tả lớp kiểu cũ; `TestRegistrations` đổi body đó thành một đăng ký ghi thẳng vào DB rồi mở lớp từ đăng ký.
+- **Xóa sạch dữ liệu (người dùng chốt ngày 2026-12-18):** xóa mọi lớp, buổi học, ghi danh, điểm danh, báo nghỉ, nhận xét, bài tập, điểm, phiếu thu, thanh toán, thông báo, tin nhắn, học sinh, giáo viên và tài khoản giáo viên/phụ huynh (ngoại lệ một lần với BR-14 "không xóa tài khoản"). Giữ Admin, danh mục, cấu hình, nhật ký. Sao lưu trước ở `backups/before-reset-2026-12-18.sql`. Dữ liệu mẫu tự nạp tắt hẳn.
+- **Một học sinh chỉ một tài khoản gia đình (người dùng chốt ngày 2026-12-16):** học sinh đã gắn tài khoản thì không gắn thêm được (lỗi 1097), phải bỏ gắn trước. Một tài khoản vẫn gắn được nhiều con (anh chị em). Dữ liệu cũ có học sinh gắn 2 tài khoản thì giữ nguyên, Admin tự gỡ bớt. Màn chi tiết học sinh bỏ nút "Tạo tài khoản mới"; tài khoản gia đình tạo ở màn Tài khoản. API `POST /admin/students/{id}/accounts/new` vẫn còn (test dùng) và cũng chặn theo quy tắc này.
+- **Chi tiết mở dạng popup (người dùng yêu cầu ngày 2026-12-16):** các trang chi tiết mở từ trong app hiện trong popup rộng (`components/DetailModal`, danh sách `DETAIL_ROUTES` trong `App.tsx`), màn phía sau tải lại khi đóng. Mở thẳng đường dẫn vẫn là trang đầy đủ; biên lai luôn là trang riêng để in.
 - **Mọi dropdown gõ để tìm được** (người dùng yêu cầu ngày 2026-12-13): dùng `components/Select`, tìm theo nhãn, không phân biệt hoa thường và dấu. Có test chặn import `Select` thẳng từ antd.
 - **Cấp độ Lớp 6–12 và Đại học** đã thêm vào dữ liệu (người dùng yêu cầu ngày 2026-12-13); "Luyện thi vào 10" đã có nên không thêm bản trùng. Học sinh được gán cấp độ "Lớp N" theo khối ở trường. Danh sách cấp độ sắp theo số tự nhiên ("Lớp 6" trước "Lớp 10").
 - **Lọc danh sách học sinh (2026-12-13):** thêm lọc theo cấp độ, trường (`schoolId`) và năm sinh (`birthYear`). Học sinh không có ngày sinh không khớp năm nào.

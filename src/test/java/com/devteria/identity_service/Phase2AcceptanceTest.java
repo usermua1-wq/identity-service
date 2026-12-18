@@ -82,6 +82,7 @@ class Phase2AcceptanceTest {
     @Autowired EnrollmentRepository enrollmentRepository;
     @Autowired AccountStudentRepository accountStudentRepository;
     @Autowired ClassRepository classRepository;
+    @Autowired TeachingRegistrationRepository registrationRepository;
     @Autowired TeacherRepository teacherRepository;
     @Autowired StudentRepository studentRepository;
     @Autowired SubjectRepository subjectRepository;
@@ -141,6 +142,7 @@ class Phase2AcceptanceTest {
         sessionRepository.deleteAll();
         enrollmentRepository.deleteAll();
         accountStudentRepository.deleteAll();
+        registrationRepository.deleteAll();
         classRepository.deleteAll();
         teacherRepository.deleteAll();
         studentRepository.deleteAll();
@@ -230,9 +232,12 @@ class Phase2AcceptanceTest {
             send(put("/admin/classes/" + second), adminToken,
                     classBody("Toán 9B", math, teacherB, room1, 20, slots(MON_WED_FRI, "18:00", "19:30")))
                     .andExpect(jsonPath("$.code").value(1031));
+            // Teacher and hours come from the teaching registration: an edit changes only name, room and size.
             send(put("/admin/classes/" + second), adminToken,
-                    classBody("Toán 9B", math, teacherA, room2, 20, slots(MON_WED_FRI, "18:00", "19:30")))
-                    .andExpect(jsonPath("$.code").value(1030));
+                    Map.of("name", "Toán 9B (đổi tên)", "roomId", room2, "maxStudents", 18))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.result.name").value("Toán 9B (đổi tên)"))
+                    .andExpect(jsonPath("$.result.teacher.id").value(teacherB));
         }
 
         @Test
@@ -500,6 +505,15 @@ class Phase2AcceptanceTest {
                     .andExpect(status().isOk());
             send(post("/admin/students/" + second + "/accounts"), adminToken, Map.of("userId", userId))
                     .andExpect(jsonPath("$.code").value(1047));
+            // A student has one family account at most (beyond the spec): unlink it before linking another.
+            JsonNode otherParent = result(send(post("/admin/students/" + stranger + "/accounts/new"), adminToken,
+                    Map.of("username", "0977777777")).andExpect(status().isOk()));
+            String otherUserId = otherParent.at("/user/id").asText();
+            send(post("/admin/students/" + second + "/accounts"), adminToken, Map.of("userId", otherUserId))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(1097));
+            send(post("/admin/students/" + first + "/accounts/new"), adminToken, Map.of("username", "0966666666"))
+                    .andExpect(jsonPath("$.code").value(1097));
 
             String token = familyToken("0912345678");
             JsonNode children = result(send(get("/family/students"), token, null).andExpect(status().isOk()));
@@ -878,7 +892,108 @@ class Phase2AcceptanceTest {
         }
     }
 
-    // ----- helpers -----
+    // ---------------------------------------------------------------------------------------------
+    @Nested
+    @DisplayName("Teaching registrations (beyond the spec, 2026-12-18): teachers register their hours, classes open from them")
+    class TeachingRegistrations {
+
+        private Map<String, Object> registration(String subject, List<Integer> weekdays, String start, String end,
+                                                 String from, String to) {
+            Map<String, Object> body = new HashMap<>();
+            body.put("levelId", grade9);
+            body.put("subjectId", subject);
+            body.put("startTime", start);
+            body.put("endTime", end);
+            body.put("weekdays", weekdays);
+            body.put("startDate", from);
+            body.put("endDate", to);
+            return body;
+        }
+
+        @Test
+        void aTeacherRegistersTheirOwnHoursUpToThreeMonthsAhead() throws Exception {
+            NewTeacher teacher = createTeacher("0901000001", math);
+            NewTeacher other = createTeacher("0901000002", math);
+            String token = teacherToken(teacher.username);
+
+            // Today is 12/12/2026: the end date may be 12/03/2027 at the latest.
+            JsonNode created = result(send(post("/teacher/registrations"), token,
+                    registration(math, List.of(6, 2, 4), "17:30", "19:00", "2026-12-14", "2027-03-12"))
+                    .andExpect(status().isOk()));
+            assertThat(created.at("/teacherId").asText()).isEqualTo(teacher.id);
+            assertThat(created.at("/weekdays").toString()).isEqualTo("[2,4,6]");
+            assertThat(created.at("/status").asText()).isEqualTo("OPEN");
+            send(post("/teacher/registrations"), token,
+                    registration(math, List.of(3), "17:30", "19:00", "2026-12-14", "2027-03-13"))
+                    .andExpect(jsonPath("$.code").value(1100));
+            send(post("/teacher/registrations"), token,
+                    registration(math, List.of(3), "17:30", "19:00", "2026-12-11", "2027-01-31"))
+                    .andExpect(jsonPath("$.code").value(1101));
+            // A subject the teacher doesn't teach; a subject of the other school stage.
+            send(post("/teacher/registrations"), token,
+                    registration(physics, List.of(3), "17:30", "19:00", "2026-12-14", "2027-01-31"))
+                    .andExpect(jsonPath("$.code").value(1041));
+            // Overlapping their own registration on Monday is refused; Tuesday at that time is fine.
+            send(post("/teacher/registrations"), token,
+                    registration(math, List.of(2), "18:30", "20:00", "2027-01-01", "2027-02-28"))
+                    .andExpect(jsonPath("$.code").value(1102))
+                    .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("T2 17:30–19:00")));
+            send(post("/teacher/registrations"), token,
+                    registration(math, List.of(3), "18:30", "20:00", "2027-01-01", "2027-02-28"))
+                    .andExpect(status().isOk());
+
+            // A teacher sees and changes only their own; the Admin sees everyone's and can register for a teacher.
+            String otherToken = teacherToken(other.username);
+            assertThat(result(send(get("/teacher/registrations"), otherToken, null))).isEmpty();
+            send(delete("/teacher/registrations/" + created.at("/id").asText()), otherToken, null)
+                    .andExpect(jsonPath("$.code").value(1098));
+            Map<String, Object> forOther = registration(math, List.of(7), "08:00", "09:30", "2026-12-19", "2027-02-27");
+            forOther.put("teacherId", other.id);
+            send(post("/admin/registrations"), adminToken, forOther).andExpect(status().isOk());
+            assertThat(result(send(get("/admin/registrations"), adminToken, null))).hasSize(3);
+            assertThat(result(send(get("/admin/registrations?teacherId=" + other.id), adminToken, null))).hasSize(1);
+            send(get("/admin/registrations"), token, null).andExpect(status().isForbidden());
+        }
+
+        @Test
+        void aClassOpensFromOneRegistrationAndTakesItsHours() throws Exception {
+            NewTeacher teacher = createTeacher("0901000001", math);
+            String token = teacherToken(teacher.username);
+            String registrationId = result(send(post("/teacher/registrations"), token,
+                    registration(math, List.of(2, 4), "17:30", "19:00", "2026-12-14", "2027-02-28"))).at("/id").asText();
+
+            JsonNode clazz = result(send(post("/admin/classes"), adminToken, Map.of("name", "Toán 9 – Ca chiều",
+                    "registrationId", registrationId, "roomId", room1, "maxStudents", 20)).andExpect(status().isOk()));
+            assertThat(clazz.at("/teacher/id").asText()).isEqualTo(teacher.id);
+            assertThat(clazz.at("/subject/id").asText()).isEqualTo(math);
+            assertThat(clazz.at("/startDate").asText()).isEqualTo("2026-12-14");
+            assertThat(clazz.at("/endDate").asText()).isEqualTo("2027-02-28");
+            assertThat(clazz.at("/schedules")).hasSize(2);
+            assertThat(clazz.at("/schedules/1/weekday").asInt()).isEqualTo(4);
+            assertThat(clazz.at("/schedules/1/startTime").asText()).startsWith("17:30");
+
+            // Used once: no second class, and the teacher can no longer change or delete it.
+            JsonNode mine = result(send(get("/teacher/registrations"), token, null));
+            assertThat(mine.at("/0/status").asText()).isEqualTo("USED");
+            assertThat(mine.at("/0/className").asText()).isEqualTo("Toán 9 – Ca chiều");
+            send(post("/admin/classes"), adminToken, Map.of("name", "Toán 9 – lần 2",
+                    "registrationId", registrationId, "roomId", room2, "maxStudents", 20))
+                    .andExpect(jsonPath("$.code").value(1099));
+            send(delete("/teacher/registrations/" + registrationId), token, null)
+                    .andExpect(jsonPath("$.code").value(1099));
+
+            // A registration whose dates have passed can't open a class.
+            String late = result(send(post("/teacher/registrations"), token,
+                    registration(math, List.of(6), "17:30", "19:00", "2026-12-18", "2026-12-31"))).at("/id").asText();
+            clock.setInstant(java.time.Instant.parse("2027-01-02T02:00:00Z"));
+            assertThat(result(send(get("/teacher/registrations?status=EXPIRED"), token, null))).hasSize(1);
+            send(post("/admin/classes"), adminToken, Map.of("name", "Toán 9 – muộn",
+                    "registrationId", late, "roomId", room2, "maxStudents", 20))
+                    .andExpect(jsonPath("$.code").value(1103));
+        }
+    }
+
+        // ----- helpers -----
 
     record NewTeacher(String id, String userId, String username) {
     }
@@ -984,6 +1099,9 @@ class Phase2AcceptanceTest {
     }
 
     private ResultActions send(MockHttpServletRequestBuilder request, String token, Object body) throws Exception {
+        // Classes are opened from teaching registrations: an old-style class body becomes a registration + new body.
+        body = TestRegistrations.classBody(body,
+                new TestRegistrations.Repos(registrationRepository, teacherRepository, subjectRepository, levelRepository));
         if (token != null) {
             request.header(AUTHORIZATION, "Bearer " + token);
         }

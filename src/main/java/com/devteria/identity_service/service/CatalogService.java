@@ -123,6 +123,7 @@ public class CatalogService {
 
     // ----- Levels -----
 
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Transactional(readOnly = true)
     public List<LevelDTO> getLevels() {
         return levelRepository.findAll().stream().map(LevelDTO::of)

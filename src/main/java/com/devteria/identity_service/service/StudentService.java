@@ -178,6 +178,7 @@ public class StudentService {
         if (accountStudentRepository.existsByUserIdAndStudentId(userId, studentId)) {
             throw new AppException(ErrorCode.ALREADY_LINKED);
         }
+        checkNoAccount(studentId);
         link(user, student);
         return userMapper.toUserDTO(user);
     }
@@ -186,6 +187,7 @@ public class StudentService {
     @Transactional
     public UserCredentialDTO createFamilyAccount(String studentId, FamilyAccountRequest request) {
         Student student = findStudent(studentId);
+        checkNoAccount(studentId);
         String username = Texts.trimToNull(request == null ? null : request.username());
         if (username == null) {
             username = student.getParentPhone();
@@ -211,6 +213,16 @@ public class StudentService {
         accountStudentRepository.delete(link);
         auditService.record(AuditAction.UNLINK, AuditService.ACCOUNT_STUDENTS_TABLE, String.valueOf(link.getId()),
                 new AccountStudentSnapshot(userId, studentId), null);
+    }
+
+    /**
+     * Beyond the spec (user's decision, 2026-12-16): a student has at most one family account; another can be linked
+     * only after unlinking it. One account may still have several children. Older rows with more are left as they are.
+     */
+    private void checkNoAccount(String studentId) {
+        if (accountStudentRepository.existsByStudentId(studentId)) {
+            throw new AppException(ErrorCode.STUDENT_HAS_ACCOUNT);
+        }
     }
 
     private void link(User user, Student student) {

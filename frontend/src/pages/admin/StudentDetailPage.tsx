@@ -1,4 +1,4 @@
-import { Alert, App, Button, Card, Descriptions, Form, Input, List, Modal, Space, Table, Tag } from 'antd';
+import { Alert, App, Button, Card, Descriptions, List, Modal, Space, Table, Tag, Tooltip } from 'antd';
 import { Select } from '../../components/Select';
 import type { ColumnsType } from 'antd/es/table';
 import { useEffect, useState } from 'react';
@@ -6,7 +6,6 @@ import { Link, useParams } from 'react-router-dom';
 import { studentsApi, usersApi } from '../../api/endpoints';
 import { errorMessage } from '../../api/errors';
 import type { Enrollment, EnrollmentStatus, Student, User } from '../../api/types';
-import { CredentialModal } from '../../components/CredentialModal';
 import { useAsync, useRunner } from '../../hooks/useAsync';
 import { ENROLLMENT_STATUS, STUDENT_STATUS, formatDate } from '../labels';
 import { EnrollModal } from './EnrollModal';
@@ -101,7 +100,10 @@ export function StudentDetailPage() {
   );
 }
 
-/** AD-02: link 1..n students to one FAMILY account; suggest the account that already uses the parent phone. */
+/**
+ * AD-02: a student's family account. Beyond the spec (2026-12-16): one account per student, linked from the existing
+ * FAMILY accounts (no creating here); another can be linked only after unlinking. One account may have several children.
+ */
 function FamilyAccounts({ student }: { student: Student }) {
   const { modal } = App.useApp();
   const run = useRunner();
@@ -111,28 +113,28 @@ function FamilyAccounts({ student }: { student: Student }) {
     [student.id, student.parentPhone],
   );
   const [linking, setLinking] = useState(false);
-  const [creating, setCreating] = useState(false);
-  const [credential, setCredential] = useState<{ username: string; temporaryPassword: string }>();
   const refresh = async () => {
     await Promise.all([reload(), reloadSuggestions()]);
   };
+  const hasAccount = (accounts ?? []).length > 0;
 
   return (
     <Card
       title="Tài khoản gia đình"
       extra={
-        <Space wrap>
-          <Button onClick={() => setLinking(true)}>Gắn tài khoản có sẵn</Button>
-          <Button onClick={() => setCreating(true)}>Tạo tài khoản mới</Button>
-        </Space>
+        <Tooltip title={hasAccount ? 'Mỗi học sinh chỉ gắn 1 tài khoản. Bỏ gắn tài khoản hiện tại trước.' : undefined}>
+          <Button disabled={hasAccount} onClick={() => setLinking(true)}>
+            Gắn tài khoản có sẵn
+          </Button>
+        </Tooltip>
       }
     >
-      {(suggestions ?? []).length > 0 && (
+      {!hasAccount && (suggestions ?? []).length > 0 && (
         <Alert
           type="info"
           showIcon
           style={{ marginBottom: 16 }}
-          title="Đã có tài khoản gia đình dùng SĐT phụ huynh này (có thể của anh chị em). Nên gắn tài khoản đó thay vì tạo mới:"
+          title="Đã có tài khoản gia đình dùng SĐT phụ huynh này (có thể của anh chị em). Gắn nhanh:"
           description={
             <Space wrap>
               {suggestions!.map((u) => (
@@ -191,17 +193,6 @@ function FamilyAccounts({ student }: { student: Student }) {
           await refresh();
         }}
       />
-      <NewAccountModal
-        open={creating}
-        student={student}
-        onClose={() => setCreating(false)}
-        onDone={async (created) => {
-          setCreating(false);
-          setCredential(created);
-          await refresh();
-        }}
-      />
-      <CredentialModal credential={credential} onClose={() => setCredential(undefined)} />
     </Card>
   );
 }
@@ -273,71 +264,6 @@ function LinkAccountModal({
         placeholder="Tìm theo SĐT, email, tên"
         showSearch={{ filterOption: false, onSearch: (q) => void search(q || undefined) }}
       />
-    </Modal>
-  );
-}
-
-function NewAccountModal({
-  open,
-  student,
-  onClose,
-  onDone,
-}: {
-  open: boolean;
-  student: Student;
-  onClose: () => void;
-  onDone: (created: { username: string; temporaryPassword: string }) => void;
-}) {
-  const [form] = Form.useForm<{ username?: string; fullName?: string }>();
-  const [error, setError] = useState<string>();
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (open) {
-      setError(undefined);
-      form.setFieldsValue({ username: student.parentPhone ?? '', fullName: student.parentName ?? '' });
-    }
-  }, [open, student, form]);
-
-  const submit = async () => {
-    const values = await form.validateFields();
-    setSaving(true);
-    setError(undefined);
-    try {
-      const created = await studentsApi.createAccount(student.id, values);
-      onDone({ username: created.user.username, temporaryPassword: created.temporaryPassword });
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <Modal
-      open={open}
-      title="Tạo tài khoản gia đình"
-      okText="Tạo và gắn"
-      cancelText="Hủy"
-      confirmLoading={saving}
-      onOk={submit}
-      onCancel={onClose}
-      forceRender
-    >
-      {error && <Alert type="error" title={error} showIcon style={{ marginBottom: 16 }} />}
-      <Form form={form} name="familyAccount" layout="vertical">
-        <Form.Item
-          label="Tên đăng nhập"
-          name="username"
-          extra="Số điện thoại hoặc email; mặc định là SĐT phụ huynh."
-          rules={[{ required: true, whitespace: true, message: 'Vui lòng nhập tên đăng nhập' }]}
-        >
-          <Input />
-        </Form.Item>
-        <Form.Item label="Họ tên" name="fullName">
-          <Input />
-        </Form.Item>
-      </Form>
     </Modal>
   );
 }

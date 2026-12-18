@@ -1,12 +1,17 @@
 import { App } from 'antd';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
 import { errorMessage } from '../api/errors';
+import { DetailClosedContext } from '../components/DetailModal';
 
-/** Loads data on mount and whenever deps change; shows a toast on error. */
+/**
+ * Loads data on mount and whenever deps change; shows a toast on error. Also reloads when a detail popup closes, so
+ * the screen behind it shows what changed there while keeping its own state (filters, page).
+ */
 export function useAsync<T>(load: () => Promise<T>, deps: unknown[]) {
   const { message } = App.useApp();
   const [data, setData] = useState<T>();
   const [loading, setLoading] = useState(false);
+  const detailClosed = useContext(DetailClosedContext);
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -17,7 +22,8 @@ export function useAsync<T>(load: () => Promise<T>, deps: unknown[]) {
     } finally {
       setLoading(false);
     }
-  }, deps);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the caller's deps, plus popup closes
+  }, [...deps, detailClosed]);
 
   useEffect(() => {
     void reload();

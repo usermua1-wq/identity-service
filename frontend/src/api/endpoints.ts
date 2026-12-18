@@ -4,6 +4,10 @@ import type {
   AnnouncementDetail,
   AnnouncementInput,
   GradeStats,
+  ClassUpdateInput,
+  RegistrationInput,
+  RegistrationStatus,
+  TeachingRegistration,
   Backup,
   ChatMessage,
   ClassOccupancyReport,
@@ -209,7 +213,7 @@ export const classesApi = {
   list: (filter: ClassFilter) => unwrap<Page<ClassInfo>>(api.get('/admin/classes', { params: filter })),
   get: (id: string) => unwrap<ClassInfo>(api.get(`/admin/classes/${id}`)),
   create: (body: ClassInput) => unwrap<ClassInfo>(api.post('/admin/classes', body)),
-  update: (id: string, body: ClassInput) => unwrap<ClassInfo>(api.put(`/admin/classes/${id}`, body)),
+  update: (id: string, body: ClassUpdateInput) => unwrap<ClassInfo>(api.put(`/admin/classes/${id}`, body)),
   close: (id: string) => unwrap<ClassInfo>(api.post(`/admin/classes/${id}/close`)),
   students: (id: string, history = false) =>
     unwrap<Enrollment[]>(api.get(`/admin/classes/${id}/students`, { params: { history } })),
@@ -239,6 +243,7 @@ export const enrollmentsApi = {
 
 export const teacherPortalApi = {
   profile: () => unwrap<Teacher>(api.get('/teacher/profile')),
+  levels: () => unwrap<Level[]>(api.get('/teacher/levels')),
   classes: () => unwrap<ClassInfo[]>(api.get('/teacher/classes')),
   getClass: (id: string) => unwrap<ClassInfo>(api.get(`/teacher/classes/${id}`)),
   students: (id: string) => unwrap<ClassStudent[]>(api.get(`/teacher/classes/${id}/students`)),
@@ -448,3 +453,18 @@ export const systemApi = {
 export const dashboardApi = {
   studentsByGrade: () => unwrap<GradeStats>(api.get('/admin/dashboard/students-by-grade')),
 };
+
+/**
+ * Teaching registrations (beyond the spec). The same calls under /teacher (own) and /admin (everyone's, and the Admin
+ * may register for a teacher with teacherId).
+ */
+export function registrationsApi(mode: 'admin' | 'teacher') {
+  const base = `/${mode}/registrations`;
+  return {
+    list: (filter: { teacherId?: string; status?: RegistrationStatus } = {}) =>
+      unwrap<TeachingRegistration[]>(api.get(base, { params: filter })),
+    create: (body: RegistrationInput) => unwrap<TeachingRegistration>(api.post(base, body)),
+    update: (id: string, body: RegistrationInput) => unwrap<TeachingRegistration>(api.put(`${base}/${id}`, body)),
+    remove: (id: string) => unwrap<void>(api.delete(`${base}/${id}`)),
+  };
+}

@@ -54,6 +54,12 @@ public class TeacherPortalController {
         return ApiResponse.<List<SubjectDTO>>builder().result(catalogService.getSubjects()).build();
     }
 
+    /** For registering teaching time (beyond the spec). */
+    @GetMapping("/levels")
+    ApiResponse<List<LevelDTO>> getLevels() {
+        return ApiResponse.<List<LevelDTO>>builder().result(catalogService.getLevels()).build();
+    }
+
     @GetMapping("/rooms")
     ApiResponse<List<RoomDTO>> getRooms() {
         return ApiResponse.<List<RoomDTO>>builder().result(catalogService.getRooms()).build();

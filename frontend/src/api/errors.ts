@@ -34,6 +34,13 @@ const MESSAGES: Record<number, string> = {
   1022: 'Không tìm thấy cấp độ.',
   1095: 'Không tìm thấy trường học.',
   1096: 'Môn này không thuộc cấp học (THCS/THPT) của cấp độ đã chọn.',
+  1098: 'Không tìm thấy đăng ký giờ dạy.',
+  1099: 'Đăng ký này đã được dùng để mở lớp, không sửa hay xóa được nữa.',
+  1100: 'Chỉ được đăng ký giờ dạy trước tối đa 3 tháng.',
+  1101: 'Ngày bắt đầu không được trước hôm nay.',
+  1102: 'Giáo viên đã đăng ký một khung giờ trùng.',
+  1103: 'Đăng ký này đã hết hạn, không mở lớp được.',
+  1097: 'Học sinh đã có tài khoản gia đình. Bỏ gắn tài khoản hiện tại trước khi gắn tài khoản khác.',
   1023: 'Không tìm thấy phòng học.',
   1024: 'Không tìm thấy giáo viên.',
   1025: 'Không tìm thấy học sinh.',
@@ -109,7 +116,7 @@ const MESSAGES: Record<number, string> = {
 };
 
 /** BR-03 / BR-04 clashes, a full class, a missing replacement teacher. */
-const DETAILED_CODES = new Set([1030, 1031, 1032, 1033, 1044, 1059, 1060, 1093]);
+const DETAILED_CODES = new Set([1030, 1031, 1032, 1033, 1044, 1059, 1060, 1093, 1100, 1102]);
 
 export function errorCode(error: unknown): number | undefined {
   if (error instanceof AxiosError) {

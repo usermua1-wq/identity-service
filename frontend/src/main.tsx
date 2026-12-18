@@ -13,7 +13,10 @@ dayjs.locale('vi');
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ConfigProvider locale={viVN}>
+    <ConfigProvider
+      locale={viVN}
+      theme={{ token: { fontFamily: 'var(--font-sans)', fontFamilyCode: 'var(--font-mono)' } }}
+    >
       <AntApp>
         <BrowserRouter>
           <AuthProvider>

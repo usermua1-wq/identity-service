@@ -81,6 +81,7 @@ class Phase3AcceptanceTest {
     @Autowired EnrollmentRepository enrollmentRepository;
     @Autowired AccountStudentRepository accountStudentRepository;
     @Autowired ClassRepository classRepository;
+    @Autowired TeachingRegistrationRepository registrationRepository;
     @Autowired TeacherRepository teacherRepository;
     @Autowired StudentRepository studentRepository;
     @Autowired SubjectRepository subjectRepository;
@@ -135,6 +136,7 @@ class Phase3AcceptanceTest {
         sessionRepository.deleteAll();
         enrollmentRepository.deleteAll();
         accountStudentRepository.deleteAll();
+        registrationRepository.deleteAll();
         classRepository.deleteAll();
         teacherRepository.deleteAll();
         studentRepository.deleteAll();
@@ -410,8 +412,8 @@ class Phase3AcceptanceTest {
             String binh = createStudent("Trần Bình");
             enroll(an, clazz);
             enroll(binh, clazz);
+            // One family account per student (decided 2026-12-16).
             String mother = createFamilyAccount(an, "0912000001");
-            String father = createFamilyAccount(an, "0912000002");
             String binhParent = createFamilyAccount(binh, "0912000003");
             String monday = sessionOn(clazz, "2026-12-14");
 
@@ -425,7 +427,7 @@ class Phase3AcceptanceTest {
             send(put("/teacher/sessions/" + monday + "/attendance"), token, mark(an, "ABSENT_UNNOTIFIED"))
                     .andExpect(status().isOk());
 
-            for (String parent : List.of(mother, father)) {
+            for (String parent : List.of(mother)) {
                 String parentToken = familyToken(parent);
                 send(get("/me/notifications/unread-count"), parentToken, null)
                         .andExpect(jsonPath("$.result.unread").value(1));
@@ -610,31 +612,17 @@ class Phase3AcceptanceTest {
                     .allMatch(s -> s.at("/status").asText().equals("CANCELLED"));
         }
 
+        /** A class's hours come from its teaching registration (2026-12-18) and can't be edited; its room can. */
         @Test
-        void changingTheClassHoursUpdatesUpcomingSessions() throws Exception {
+        void changingTheRoomMovesUpcomingSessions() throws Exception {
             String teacher = createTeacher("0901000001").id;
             String clazz = createClass("Toán 9A", teacher, room1, 20, List.of(2, 4, 6), "18:00", "19:30", START, END);
-            String wednesday = sessionOn(clazz, "2026-12-16");
-            send(post("/admin/sessions/" + wednesday + "/reschedule"), adminToken,
-                    Map.of("date", "2026-12-17", "startTime", "17:00", "endTime", "18:00")).andExpect(status().isOk());
-
-            // Same start, later end: sessions keep their ids and follow; the moved one keeps its own hours.
-            String monday = sessionOn(clazz, "2026-12-14");
-            send(put("/admin/classes/" + clazz), adminToken,
-                    classBody("Toán 9A", teacher, room1, 20, List.of(2, 4, 6), "18:00", "20:00", START, END))
+            send(put("/admin/classes/" + clazz), adminToken, Map.of("name", "Toán 9A", "roomId", room2, "maxStudents", 20))
                     .andExpect(status().isOk());
             JsonNode sessions = sessions(clazz, "2026-12-14", "2027-01-08");
             assertThat(sessions).hasSize(12);
-            assertThat(sessionOn(clazz, "2026-12-14")).isEqualTo(monday);
-            for (JsonNode s : sessions) {
-                assertThat(s.at("/endTime").asText()).startsWith(s.at("/id").asText().equals(wednesday) ? "18:00" : "20:00");
-            }
-
-            // Dropping Friday removes the Friday sessions that nothing points at.
-            send(put("/admin/classes/" + clazz), adminToken,
-                    classBody("Toán 9A", teacher, room1, 20, List.of(2, 4), "18:00", "20:00", START, END))
-                    .andExpect(status().isOk());
-            assertThat(sessions(clazz, "2026-12-14", "2027-01-08")).hasSize(8);
+            assertThat(sessions).allMatch(s -> s.at("/roomId").asText().equals(room2)
+                    && s.at("/endTime").asText().startsWith("19:30"));
         }
 
         @Test
@@ -762,6 +750,9 @@ class Phase3AcceptanceTest {
     }
 
     private ResultActions send(MockHttpServletRequestBuilder request, String token, Object body) throws Exception {
+        // Classes are opened from teaching registrations: an old-style class body becomes a registration + new body.
+        body = TestRegistrations.classBody(body,
+                new TestRegistrations.Repos(registrationRepository, teacherRepository, subjectRepository, levelRepository));
         if (token != null) {
             request.header(AUTHORIZATION, "Bearer " + token);
         }

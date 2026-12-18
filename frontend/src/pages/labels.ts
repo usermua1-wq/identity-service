@@ -195,3 +195,15 @@ export function formatScoreOf(score: number | null | undefined, max: number): st
 export function subjectLabel(subject: { name: string; grade?: string | null }): string {
   return subject.grade ? `${subject.name} (${subject.grade})` : subject.name;
 }
+
+/** Teaching registrations (beyond the spec). */
+export const REGISTRATION_STATUS: Record<'OPEN' | 'USED' | 'EXPIRED', { label: string; color: string }> = {
+  OPEN: { label: 'Chưa mở lớp', color: 'blue' },
+  USED: { label: 'Đã mở lớp', color: 'green' },
+  EXPIRED: { label: 'Hết hạn', color: 'default' },
+};
+
+/** "T2, T4, T6 17:30–19:00" for a registration. */
+export function formatRegistrationTime(r: { weekdays: number[]; startTime: string; endTime: string }): string {
+  return `${[...r.weekdays].sort((a, b) => a - b).map(weekdayLabel).join(', ')} ${shortTime(r.startTime)}–${shortTime(r.endTime)}`;
+}

@@ -85,6 +85,7 @@ class Phase6AcceptanceTest {
     @Autowired EnrollmentRepository enrollmentRepository;
     @Autowired AccountStudentRepository accountStudentRepository;
     @Autowired ClassRepository classRepository;
+    @Autowired TeachingRegistrationRepository registrationRepository;
     @Autowired TeacherRepository teacherRepository;
     @Autowired StudentRepository studentRepository;
     @Autowired SubjectRepository subjectRepository;
@@ -164,6 +165,7 @@ class Phase6AcceptanceTest {
         sessionRepository.deleteAll();
         enrollmentRepository.deleteAll();
         accountStudentRepository.deleteAll();
+        registrationRepository.deleteAll();
         classRepository.deleteAll();
         teacherRepository.deleteAll();
         studentRepository.deleteAll();
@@ -715,6 +717,9 @@ class Phase6AcceptanceTest {
     }
 
     private ResultActions send(MockHttpServletRequestBuilder request, String token, Object body) throws Exception {
+        // Classes are opened from teaching registrations: an old-style class body becomes a registration + new body.
+        body = TestRegistrations.classBody(body,
+                new TestRegistrations.Repos(registrationRepository, teacherRepository, subjectRepository, levelRepository));
         if (token != null) {
             request.header(AUTHORIZATION, "Bearer " + token);
         }
