@@ -67,6 +67,7 @@ const MENUS: Record<Role, Entry[]> = {
       children: [
         { key: '/admin/users', label: 'Tài khoản' },
         { key: '/admin/audit-logs', label: 'Nhật ký hệ thống' },
+        { key: '/admin/query-logs', label: 'Nhật ký truy vấn' },
         { key: '/admin/settings', label: 'Cấu hình' },
         { key: '/admin/backups', label: 'Sao lưu' },
       ],

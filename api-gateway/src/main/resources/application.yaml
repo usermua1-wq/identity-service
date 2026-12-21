@@ -27,6 +27,13 @@ spring:
             - Path=/api/v1/identity/**
           filters:
             - StripPrefix=2
+        # /api/v1/log/** → log service /log/** (query log search, ADMIN only; see log-service/TECHNICAL.md)
+        - id: log-service
+          uri: ${LOG_SERVICE_URL:http://localhost:8090}
+          predicates:
+            - Path=/api/v1/log/**
+          filters:
+            - StripPrefix=2
 
 management:
   endpoints:
@@ -42,6 +49,8 @@ app:
     verify-uri: ${IDENTITY_SERVICE_URL:http://localhost:8080}/identity/auth/verify
     verify-timeout: 5s
     trusted-proxies: 0       # set to the number of reverse proxies (nginx...) in front of the gateway
+    blocked-paths:           # never routed (404, code 2004): service-to-service endpoints
+      - /api/v1/*/internal/**
     public-paths:            # no token needed (identity service's own public POSTs)
       - /api/v1/identity/auth/login
       - /api/v1/identity/auth/verify

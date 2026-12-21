@@ -82,3 +82,13 @@ app:
     admin-password: admin     # bắt buộc đổi ở lần đăng nhập đầu
   demo-data:
     enabled: false            # tắt từ 2026-12-18 (dữ liệu làm lại từ đầu). Bật true để lúc khởi động tự thêm dữ liệu mẫu còn thiếu; seeder tạo lớp kiểu cũ, không có đăng ký giờ dạy
+  query-log:
+    enabled: true                 # gửi mọi câu SQL sang log-service (log-service/TECHNICAL.md); tắt: false
+    service-name: identity-service
+    endpoint: ${LOG_SERVICE_URL:http://localhost:8090}/log/internal/queries
+    ingest-key: ${LOG_INGEST_KEY:dev-log-ingest-key}   # phải trùng app.ingest-key của log-service
+    queue-capacity: 20000         # số câu chờ gửi tối đa; đầy thì bỏ câu mới (không làm chậm ứng dụng)
+    batch-size: 500
+    flush-interval: 1s
+    max-param-length: 2000        # giá trị tham số dài hơn bị cắt
+    max-queries-per-request: 2000

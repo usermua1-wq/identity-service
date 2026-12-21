@@ -42,6 +42,8 @@ app:
   backup:
     cron: "-"
     directory: target/test-backups
+  query-log:
+    enabled: false    # QueryLogCaptureTest turns it on for itself
   mail:
     enabled: false
 

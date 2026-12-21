@@ -8,6 +8,7 @@ import { RequireAuth } from './auth/RequireAuth';
 import { homePathForRole } from './auth/roles';
 import { AppLayout } from './layouts/AppLayout';
 import { AuditLogPage } from './pages/admin/AuditLogPage';
+import { QueryLogsPage } from './pages/admin/QueryLogsPage';
 import { CatalogPage } from './pages/admin/CatalogPage';
 import { DashboardPage } from './pages/admin/DashboardPage';
 import { ClassDetailPage } from './pages/admin/ClassDetailPage';
@@ -104,6 +105,7 @@ export function App() {
         <Route path="/admin" element={only(['ADMIN'], <DashboardPage />)} />
         <Route path="/admin/users" element={only(['ADMIN'], <UsersPage />)} />
         <Route path="/admin/audit-logs" element={only(['ADMIN'], <AuditLogPage />)} />
+        <Route path="/admin/query-logs" element={only(['ADMIN'], <QueryLogsPage />)} />
         <Route path="/admin/catalog" element={only(['ADMIN'], <CatalogPage />)} />
         <Route path="/admin/teachers" element={only(['ADMIN'], <TeachersPage />)} />
         <Route path="/admin/students" element={only(['ADMIN'], <StudentsPage />)} />

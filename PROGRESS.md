@@ -197,6 +197,20 @@ Người dùng yêu cầu tạo service API-GATEWAY, tự chọn các chức nă
 - **Cấu trúc thư mục (người dùng chốt ngày 2026-12-21):** mỗi service một thư mục riêng, đủ `pom.xml`, `mvnw`, `src`: `identity-service/` (chuyển từ gốc repo vào, giữ lịch sử git) và `api-gateway/`. `pom.xml` ở gốc chỉ để gom 2 module, nên mở repo trong IntelliJ là thấy đủ 2 module. Gốc repo được dọn gọn (người dùng yêu cầu cùng ngày): không còn Maven wrapper ở gốc (chạy Maven trong thư mục từng service), đặc tả chuyển vào `docs/spec/`, tài liệu cũ vào `docs/legacy/`, `mySql/docker-compose.yml` thành `identity-service/docker-compose.yml`.
 - **Đã chạy thử thật (2026-12-21):** đăng nhập `admin` qua gateway, gọi `/me` có token (200), không token (401 mã 1007), đăng xuất rồi gọi lại (401), `/actuator/health` (UP).
 
+### Log service (thêm ngoài spec, người dùng yêu cầu ngày 2026-12-21; chi tiết kỹ thuật ở `log-service/TECHNICAL.md`)
+
+Người dùng yêu cầu: ghi lại mọi câu SQL khi hệ thống chạy, viết SQL cho đẹp và ghi `--[tên tham số]` cạnh chỗ truyền tham số; màn tìm kiếm có bộ lọc theo module, tên API và các chi tiết (càng chi tiết càng chính xác); tự nghiên cứu cách đặt tên API và áp dụng cho tìm kiếm; ghi tài liệu kỹ thuật trong `log-service`. Tôi tự quyết các điểm dưới (chưa hỏi người dùng; hãy xem lại):
+
+- **Kiến trúc:** service riêng `log-service/` (cổng 8090, CSDL MySQL riêng `log_service`). identity-service bắt mọi câu ở tầng JDBC (thư viện datasource-proxy) rồi gửi theo lô mỗi giây; log-service định dạng và lưu. log-service chưa chạy thì identity vẫn chạy bình thường, các câu trong lúc đó bị bỏ (có cảnh báo trong log).
+- **"Module"** = tên service (`identity-service`). Nhóm chức năng trong một service thì tìm theo tiền tố tên API.
+- **Quy ước tên API** (theo Google AIP-121/131–136/190 và `operationId` của OpenAPI): `khu-vực.tài-nguyên[.tài-nguyên-con].hành-động`, ví dụ `admin.classes.list`, `admin.classes.close`, `teacher.sessions.attendance.update`, `auth.login`. Tên tự sinh từ method và mẫu đường dẫn, không phải khai báo tay; 183 endpoint hiện có không trùng tên. Câu chạy ngoài request: `job.<lớp>.<hàm>`, `startup.…`, `background.…`. Tìm theo tiền tố trọn từng phần: `admin` → `admin.classes` → `admin.classes.close`.
+- **Tên tham số** = tên cột suy ra từ SQL (cột được so sánh, được INSERT hay SET; `limit`/`offset`; không suy ra được thì `param1`…), vì Hibernate không giữ tên tham số JPQL khi xuống JDBC.
+- **SQL đẹp** thay `?` bằng giá trị thật (dạng literal MySQL, dán vào Workbench chạy được) và ghi `--[tên]` cuối dòng; vẫn lưu SQL gốc có `?` và bảng tham số.
+- **Bảo mật:** chỉ ADMIN xem (log-service hỏi identity `/me`); tham số `password_hash`, `password`, `secret` lưu thành `***`; gateway chặn `/api/v1/*/internal/**` (404) nên không gửi log giả từ ngoài vào được; key ghi `LOG_INGEST_KEY` phải đổi khi triển khai.
+- **Lưu 7 ngày** (`app.retention.days`), xóa lúc 3h30 mỗi đêm. Mỗi request kèm thêm câu `auth.verify` do gateway gọi, nên dữ liệu tăng khá nhanh.
+- **Màn hình:** Hệ thống → **Nhật ký truy vấn** (`/admin/query-logs`). Bấm tên API, người dùng, bảng hoặc request ID trong kết quả để lọc theo giá trị đó; mở một dòng để xem SQL đẹp, chép SQL, xem SQL gốc và bảng tham số.
+- **Đã chạy thử thật (2026-12-21)** với MySQL: đăng nhập, `/me`, danh sách lớp, tìm học sinh, nhật ký hệ thống, đều được ghi với đúng tên API, người dùng, request ID; câu UPDATE khi đăng nhập che `password_hash`; tìm qua gateway mới hoạt động, `/internal/**` bị chặn 404.
+
 ## Giai đoạn 2: đã làm gì
 
 - **Backend:** entity `Subject`, `Level`, `Room`, `Teacher`, `Student`, `AccountStudent`, `Clazz` (bảng `classes`), `ClassSchedule`, `Enrollment`. Service `CatalogService`, `TeacherService`, `StudentService`, `ClassService`, `EnrollmentService`, `TeacherPortalService`, `FamilyPortalService`. Logic BR-03 và BR-04 nằm ở `ScheduleRules` và `Schedules`. `DefaultDataScopeService` đã tra cứu thật theo vai trò. Snapshot cho nhật ký nằm ở `AuditSnapshots`. Mã lỗi mới từ 1021 đến 1050.
@@ -317,7 +331,7 @@ Người dùng yêu cầu tạo service API-GATEWAY, tự chọn các chức nă
 
 ## Chạy thử demo
 
-- Chạy theo thứ tự: backend `cd identity-service && ./mvnw spring-boot:run` (cần MySQL, cổng 8080), API gateway `cd api-gateway && ./mvnw spring-boot:run` (cổng 8888), rồi `cd frontend && npm run dev`, mở http://localhost:5173. Frontend gọi `/api/v1/identity/...` qua gateway; thiếu gateway thì mọi màn báo lỗi kết nối.
+- Chạy theo thứ tự: backend `cd identity-service && ./mvnw spring-boot:run` (cần MySQL, cổng 8080), log service `cd log-service && ./mvnw spring-boot:run` (cổng 8090, để có Nhật ký truy vấn), API gateway `cd api-gateway && ./mvnw spring-boot:run` (cổng 8888), rồi `cd frontend && npm run dev`, mở http://localhost:5173. Frontend gọi `/api/v1/identity/...` qua gateway; thiếu gateway thì mọi màn báo lỗi kết nối.
 - Vite 8 chỉ cho chạy một dev server cho mỗi dự án. Muốn chạy song song với server đang chạy thì build rồi dùng `GATEWAY_URL=http://localhost:8889 npx vite preview --port 5174`, với một gateway thứ hai chạy kèm `-Dspring-boot.run.arguments=--server.port=8889` và biến môi trường `IDENTITY_SERVICE_URL` trỏ tới backend thứ hai (chạy kèm `-Dspring-boot.run.arguments=--server.port=8081`).
 - Tài khoản: xem bảng **Tài khoản chạy thử** ở đầu file.
 

@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: log-service-test
+  datasource:
+    url: jdbc:h2:mem:logtest;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;MODE=MySQL
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+
+app:
+  ingest-key: test-ingest-key
+  ingest-max-batch: 1000
+  identity-me-uri: http://localhost:1/identity/me
+  retention:
+    days: 7
+    cron: "-"
+  format:
+    max-value-length: 40
+    masked-params:
+      - password_hash
+
+logging:
+  level:
+    root: WARN

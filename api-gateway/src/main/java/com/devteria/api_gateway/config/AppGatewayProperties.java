@@ -15,6 +15,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param trustedProxies number of reverse proxies in front of the gateway whose X-Forwarded-For can be trusted;
  *                       0 means clients connect directly, so their forwarded headers are dropped
  * @param rateLimit      per-client request limits
+ * @param blockedPaths   never routed, answered 404 (code 2004) as if they did not exist: service-to-service
+ *                       endpoints such as the log service's ingest (any service's internal/ paths)
  */
 @ConfigurationProperties(prefix = "app.gateway")
 public record AppGatewayProperties(
@@ -22,7 +24,8 @@ public record AppGatewayProperties(
         String verifyUri,
         Duration verifyTimeout,
         int trustedProxies,
-        RateLimit rateLimit) {
+        RateLimit rateLimit,
+        List<String> blockedPaths) {
 
     public AppGatewayProperties {
         if (verifyUri == null || verifyUri.isBlank()) {
@@ -37,6 +40,7 @@ public record AppGatewayProperties(
         publicPaths = publicPaths == null ? List.of() : List.copyOf(publicPaths);
         verifyTimeout = verifyTimeout == null ? Duration.ofSeconds(5) : verifyTimeout;
         rateLimit = rateLimit == null ? new RateLimit(false, null, null) : rateLimit;
+        blockedPaths = blockedPaths == null ? List.of() : List.copyOf(blockedPaths);
     }
 
     /**

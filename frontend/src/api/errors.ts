@@ -118,6 +118,11 @@ const MESSAGES: Record<number, string> = {
   2002: 'Máy chủ đang tạm ngừng. Vui lòng thử lại sau.',
   2003: 'Máy chủ phản hồi quá lâu. Vui lòng thử lại.',
   2004: 'Không tìm thấy chức năng này trên máy chủ.',
+  // Log service (log-service/, ErrorCode)
+  3001: 'Khóa gửi nhật ký không đúng.',
+  3002: 'Không kiểm tra được quyền (máy chủ tài khoản không phản hồi). Vui lòng thử lại.',
+  3003: 'Không tìm thấy câu lệnh này trong nhật ký (có thể đã bị xóa do quá hạn lưu).',
+  3004: 'Gửi quá nhiều câu lệnh trong một lần.',
 };
 
 /** BR-03 / BR-04 clashes, a full class, a missing replacement teacher. */

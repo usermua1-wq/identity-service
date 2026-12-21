@@ -56,7 +56,7 @@ class ApiGatewayTest {
         registry.add("server.port", () -> 0);
         registry.add("IDENTITY_SERVICE_URL", STUB::url);
         registry.add("spring.cloud.gateway.httpclient.response-timeout", () -> "1s");
-        // Lists replace the main file's lists as a whole, so both routes and both rules are given here.
+        // Lists replace the main file's lists as a whole, so every route and both rules are given here.
         registry.add("spring.cloud.gateway.routes[0].id", () -> "identity-service");
         registry.add("spring.cloud.gateway.routes[0].uri", STUB::url);
         registry.add("spring.cloud.gateway.routes[0].predicates[0]", () -> "Path=/api/v1/identity/**");
@@ -65,6 +65,10 @@ class ApiGatewayTest {
         registry.add("spring.cloud.gateway.routes[1].uri", () -> "http://127.0.0.1:" + CLOSED_PORT);
         registry.add("spring.cloud.gateway.routes[1].predicates[0]", () -> "Path=/api/v1/down/**");
         registry.add("spring.cloud.gateway.routes[1].filters[0]", () -> "StripPrefix=2");
+        registry.add("spring.cloud.gateway.routes[2].id", () -> "log-service");
+        registry.add("spring.cloud.gateway.routes[2].uri", STUB::url);
+        registry.add("spring.cloud.gateway.routes[2].predicates[0]", () -> "Path=/api/v1/log/**");
+        registry.add("spring.cloud.gateway.routes[2].filters[0]", () -> "StripPrefix=2");
         registry.add("app.gateway.rate-limit.rules[0].name", () -> "login");
         registry.add("app.gateway.rate-limit.rules[0].paths[0]", () -> "/api/v1/identity/auth/login");
         registry.add("app.gateway.rate-limit.rules[0].capacity", () -> 3);
@@ -129,6 +133,33 @@ class ApiGatewayTest {
             client.get().uri("/actuator/health").exchange()
                     .expectStatus().isOk()
                     .expectBody().jsonPath("$.status").isEqualTo("UP");
+        }
+    }
+
+    @Nested
+    class LogService {
+        @Test
+        void searchIsRoutedWithTheToken() {
+            client.get().uri("/api/v1/log/queries?api=admin.classes")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + StubService.GOOD_TOKEN)
+                    .exchange()
+                    .expectStatus().isOk();
+            assertThat(STUB.receivedAt("/log/queries")).singleElement()
+                    .satisfies(r -> assertThat(r.headers().getFirst(HttpHeaders.AUTHORIZATION)).contains(StubService.GOOD_TOKEN));
+        }
+
+        @Test
+        void internalEndpointsAreNotReachableFromOutside() {
+            client.post().uri("/api/v1/log/internal/queries").header("X-Ingest-Key", "dev-log-ingest-key")
+                    .contentType(MediaType.APPLICATION_JSON).bodyValue("[]")
+                    .exchange()
+                    .expectStatus().isNotFound()
+                    .expectBody().jsonPath("$.code").isEqualTo(2004);
+            client.get().uri("/api/v1/identity/internal/anything")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + StubService.GOOD_TOKEN)
+                    .exchange()
+                    .expectStatus().isNotFound();
+            assertThat(STUB.received()).isEmpty();
         }
     }
 

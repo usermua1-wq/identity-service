@@ -33,6 +33,23 @@ code, pre { font-family: var(--font-mono); }
   background: #fffbe6;
 }
 
+/* Query log: pretty SQL with its --[param] notes */
+.sql-block {
+  background: #1f1f1f;
+  color: #e6e6e6;
+  padding: 12px 16px;
+  border-radius: 6px;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-x: auto;
+  white-space: pre;
+  margin-bottom: 12px;
+}
+.sql-param-note {
+  color: #7ec699;
+}
+
 /* Printing a receipt: only the page content, without the menu, the header or the buttons. */
 @media print {
   .ant-layout-sider,

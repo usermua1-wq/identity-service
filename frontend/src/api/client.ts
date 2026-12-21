@@ -10,15 +10,22 @@ export const tokenStore = {
   clear: () => localStorage.removeItem(TOKEN_KEY),
 };
 
-export const api = axios.create({ baseURL: '/api/v1/identity' });
-
-api.interceptors.request.use((config) => {
-  const token = tokenStore.get();
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
-});
+/**
+ * One axios instance per backend service behind the gateway (/api/v1/<service>). They share the token and the
+ * session handling below.
+ */
+function createClient(baseURL: string) {
+  const client = axios.create({ baseURL });
+  client.interceptors.request.use((config) => {
+    const token = tokenStore.get();
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  });
+  client.interceptors.response.use(undefined, onError);
+  return client;
+}
 
 type Listener = (code: number) => void;
 let sessionListener: Listener | undefined;
@@ -28,7 +35,7 @@ export function onSessionProblem(listener: Listener | undefined) {
   sessionListener = listener;
 }
 
-api.interceptors.response.use(undefined, (error) => {
+function onError(error: { response?: { data?: unknown }; config?: { url?: string } }) {
   const code = (error?.response?.data as ApiResponse<unknown> | undefined)?.code;
   const isLogin = String(error?.config?.url ?? '').includes('/auth/login');
   if (!isLogin && code !== undefined && sessionListener) {
@@ -41,7 +48,13 @@ api.interceptors.response.use(undefined, (error) => {
     }
   }
   return Promise.reject(error);
-});
+}
+
+/** Identity service: everything but the query logs. */
+export const api = createClient('/api/v1/identity');
+
+/** Log service: query log search (ADMIN). */
+export const logHttp = createClient('/api/v1/log');
 
 export async function unwrap<T>(request: Promise<{ data: ApiResponse<T> }>): Promise<T> {
   const response = await request;

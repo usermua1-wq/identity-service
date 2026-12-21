@@ -1,0 +1,43 @@
+server:
+  port: 8090
+  servlet:
+    context-path: /log
+
+spring:
+  application:
+    name: log-service
+  datasource:
+    # Own database on the same MySQL server; created on first start.
+    url: "jdbc:mysql://localhost:3306/log_service?createDatabaseIfNotExist=true"
+    username: root
+    password: root
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false            # never print or capture this service's own queries
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+app:
+  # Shared secret the other services send in X-Ingest-Key; set LOG_INGEST_KEY on a real server.
+  ingest-key: ${LOG_INGEST_KEY:dev-log-ingest-key}
+  ingest-max-batch: 1000
+  # The search screens are for ADMIN only: the caller's token is checked against the identity service.
+  identity-me-uri: ${IDENTITY_SERVICE_URL:http://localhost:8080}/identity/me
+  retention:
+    days: 7                    # queries older than this are deleted
+    cron: "0 30 3 * * *"       # every night at 3:30
+  format:
+    max-value-length: 300      # longer parameter values are cut in the pretty SQL (full raw value stays in params)
+    masked-params:             # parameter names whose values are never stored
+      - password_hash
+      - password
+      - secret
