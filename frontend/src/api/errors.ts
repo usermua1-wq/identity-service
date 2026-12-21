@@ -113,6 +113,11 @@ const MESSAGES: Record<number, string> = {
   1092: 'Không có báo cáo này.',
   1093: 'Không sao lưu được dữ liệu.',
   1094: 'Không tìm thấy bản sao lưu.',
+  // API gateway (api-gateway/, GatewayError)
+  2001: 'Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.',
+  2002: 'Máy chủ đang tạm ngừng. Vui lòng thử lại sau.',
+  2003: 'Máy chủ phản hồi quá lâu. Vui lòng thử lại.',
+  2004: 'Không tìm thấy chức năng này trên máy chủ.',
 };
 
 /** BR-03 / BR-04 clashes, a full class, a missing replacement teacher. */

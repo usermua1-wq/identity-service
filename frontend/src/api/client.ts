@@ -10,7 +10,7 @@ export const tokenStore = {
   clear: () => localStorage.removeItem(TOKEN_KEY),
 };
 
-export const api = axios.create({ baseURL: '/identity' });
+export const api = axios.create({ baseURL: '/api/v1/identity' });
 
 api.interceptors.request.use((config) => {
   const token = tokenStore.get();

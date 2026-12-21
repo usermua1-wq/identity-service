@@ -1,6 +1,6 @@
 # Tiến độ
 
-Đọc file này ở đầu mỗi phiên làm việc và cập nhật ở cuối phiên. Đặc tả ở `spec/`, hướng dẫn kỹ thuật ở `CLAUDE.md`.
+Đọc file này ở đầu mỗi phiên làm việc và cập nhật ở cuối phiên. Đặc tả ở `docs/spec/`, hướng dẫn kỹ thuật ở `CLAUDE.md`.
 
 ## ⭐ Tài khoản chạy thử (MySQL local, cập nhật 2026-12-18)
 
@@ -180,6 +180,23 @@ Số test ghi ở các dòng giai đoạn 4 và 5 (199, 209) bị đếm dư. Đ
 - **Xuất Excel** (Apache POI, chỉ Admin): sĩ số lớp, học sinh mới / nghỉ, chuyên cần, doanh thu, công nợ, số buổi dạy. Mỗi file dùng đúng hàm tính của màn hình tương ứng.
 - **Sao lưu:** đường dẫn mysqldump ở `app.backup.mysqldump` (máy này dùng bản đi kèm MySQL Workbench). Mật khẩu CSDL truyền qua biến môi trường, không nằm trên dòng lệnh. Chỉ tải được tệp tên `backup-yyyyMMdd-HHmmss.sql` trong thư mục sao lưu.
 
+### API gateway (thêm ngoài spec, người dùng yêu cầu ngày 2026-12-21; chi tiết kỹ thuật ở `CLAUDE.md`)
+
+Người dùng yêu cầu tạo service API-GATEWAY, tự chọn các chức năng cơ bản, và client giờ gọi qua service này. Tôi tự quyết các điểm dưới (chưa hỏi người dùng; hãy xem lại):
+
+- **Công nghệ:** Spring Cloud Gateway (cùng hệ Spring Boot 3.3.5), dự án Maven riêng ở `api-gateway/`, cổng **8888**. Spring Cloud 2023.0.3 (bản 2023.0.4 lỗi khi chạy với Boot 3.3.5).
+- **Đường dẫn:** client gọi `/api/v1/identity/**`, gateway bỏ `/api/v1` rồi chuyển tới backend `/identity/**`. Service sau này thêm route `/api/v1/<tên>/**`. Backend vẫn nghe ở 8080 (dev, test); khi triển khai chỉ mở cổng gateway.
+- **Kiểm tra token ở cổng:** mọi request (trừ đăng nhập, verify, đăng xuất, refresh và preflight CORS) phải có Bearer token được `/auth/verify` của backend chấp nhận, nếu không trả 401 mã 1007 (giống backend). Backend vẫn tự kiểm tra đầy đủ như cũ (vai trò, khóa, đổi mật khẩu, phạm vi dữ liệu). Mỗi request vì vậy có thêm một lần gọi verify; không cache để token đã đăng xuất bị chặn ngay.
+- **Giới hạn tần suất** theo IP, lưu trong bộ nhớ: đăng nhập 20 lần/phút, các API khác 300 lần/phút; vượt thì 429 mã 2001. Nhiều máy dùng chung một IP (mạng của trung tâm) thì dùng chung hạn mức, nên đặt rộng; đổi ở `app.gateway.rate-limit`.
+- **CORS** đặt ở gateway (mặc định cho `http://localhost:5173`, đổi bằng `CORS_ALLOWED_ORIGINS`). Dev vẫn đi qua proxy của Vite nên không cần CORS.
+- **Mã request và log truy cập:** mỗi request có `X-Request-Id`; gateway ghi một dòng log (phương thức, đường dẫn, mã trạng thái, thời gian, IP).
+- **IP thật cho nhật ký:** gateway bỏ header `X-Forwarded-For` do client tự gửi và gửi IP thật; backend bật `server.forward-headers-strategy: native` để `AuditLog.ip` là IP client chứ không phải IP gateway. Đặt sau nginx thì sửa `app.gateway.trusted-proxies`.
+- **Lỗi của gateway** cùng dạng `ApiResponse`, mã riêng từ 2001: 2001 quá nhiều request, 2002 service không chạy, 2003 service trả lời quá lâu (quá 120 giây), 2004 không có API. Frontend có câu tiếng Việt cho các mã này.
+- **Chưa làm** (có thể thêm sau): circuit breaker, cân bằng tải và service discovery (mới có một service), giới hạn tần suất dùng chung qua Redis khi chạy nhiều gateway, HTTPS (vẫn để reverse proxy lo).
+- **Sửa kèm ở backend:** `/auth/verify` trước đây trả 500 khi token không phải JWT (ví dụ `abc`); nay trả `valid: false`, nên gateway trả 401 thay vì 503.
+- **Cấu trúc thư mục (người dùng chốt ngày 2026-12-21):** mỗi service một thư mục riêng, đủ `pom.xml`, `mvnw`, `src`: `identity-service/` (chuyển từ gốc repo vào, giữ lịch sử git) và `api-gateway/`. `pom.xml` ở gốc chỉ để gom 2 module, nên mở repo trong IntelliJ là thấy đủ 2 module. Gốc repo được dọn gọn (người dùng yêu cầu cùng ngày): không còn Maven wrapper ở gốc (chạy Maven trong thư mục từng service), đặc tả chuyển vào `docs/spec/`, tài liệu cũ vào `docs/legacy/`, `mySql/docker-compose.yml` thành `identity-service/docker-compose.yml`.
+- **Đã chạy thử thật (2026-12-21):** đăng nhập `admin` qua gateway, gọi `/me` có token (200), không token (401 mã 1007), đăng xuất rồi gọi lại (401), `/actuator/health` (UP).
+
 ## Giai đoạn 2: đã làm gì
 
 - **Backend:** entity `Subject`, `Level`, `Room`, `Teacher`, `Student`, `AccountStudent`, `Clazz` (bảng `classes`), `ClassSchedule`, `Enrollment`. Service `CatalogService`, `TeacherService`, `StudentService`, `ClassService`, `EnrollmentService`, `TeacherPortalService`, `FamilyPortalService`. Logic BR-03 và BR-04 nằm ở `ScheduleRules` và `Schedules`. `DefaultDataScopeService` đã tra cứu thật theo vai trò. Snapshot cho nhật ký nằm ở `AuditSnapshots`. Mã lỗi mới từ 1021 đến 1050.
@@ -196,7 +213,7 @@ Số test ghi ở các dòng giai đoạn 4 và 5 (199, 209) bị đếm dư. Đ
   - Admin: Lớp học (danh sách, chi tiết), Học sinh (danh sách, chi tiết, ghi danh, tài khoản gia đình), Giáo viên, Lịch tổng, Danh mục.
   - Giáo viên: Lớp của tôi, Danh sách học sinh lớp.
   - Gia đình: Chọn học sinh và Lớp đang học.
-  - `vite.config.ts` đọc biến `BACKEND_URL` để đổi địa chỉ backend mà proxy trỏ tới.
+  - `vite.config.ts` đọc biến `BACKEND_URL` để đổi địa chỉ backend mà proxy trỏ tới (từ 2026-12-21 đổi thành `GATEWAY_URL`: proxy `/api` tới API gateway).
 - **Kết quả các tiêu chí nghiệm thu** (`Phase2AcceptanceTest`, mỗi tiêu chí một lớp `@Nested`):
   1. ✅ Tạo được lớp học T2, T4, T6 lúc 18:00–19:30. Lớp thứ hai trùng phòng bị từ chối (mã 1031), trùng giáo viên bị từ chối (mã 1030).
   2. ✅ Ghi danh vào lớp đã đủ sĩ số hoặc bị trùng giờ đều bị từ chối, kèm thông báo nêu rõ lớp và giờ.
@@ -300,15 +317,15 @@ Số test ghi ở các dòng giai đoạn 4 và 5 (199, 209) bị đếm dư. Đ
 
 ## Chạy thử demo
 
-- Chạy: `./mvnw spring-boot:run` (cần MySQL) và `cd frontend && npm run dev`, rồi mở http://localhost:5173.
-- Vite 8 chỉ cho chạy một dev server cho mỗi dự án. Muốn chạy song song với server đang chạy thì build rồi dùng `BACKEND_URL=http://localhost:8081 npx vite preview --port 5174`, với backend chạy kèm `-Dspring-boot.run.arguments=--server.port=8081`.
+- Chạy theo thứ tự: backend `cd identity-service && ./mvnw spring-boot:run` (cần MySQL, cổng 8080), API gateway `cd api-gateway && ./mvnw spring-boot:run` (cổng 8888), rồi `cd frontend && npm run dev`, mở http://localhost:5173. Frontend gọi `/api/v1/identity/...` qua gateway; thiếu gateway thì mọi màn báo lỗi kết nối.
+- Vite 8 chỉ cho chạy một dev server cho mỗi dự án. Muốn chạy song song với server đang chạy thì build rồi dùng `GATEWAY_URL=http://localhost:8889 npx vite preview --port 5174`, với một gateway thứ hai chạy kèm `-Dspring-boot.run.arguments=--server.port=8889` và biến môi trường `IDENTITY_SERVICE_URL` trỏ tới backend thứ hai (chạy kèm `-Dspring-boot.run.arguments=--server.port=8081`).
 - Tài khoản: xem bảng **Tài khoản chạy thử** ở đầu file.
 
 ## Tồn đọng / lưu ý
 
 - Chưa có import Excel (người dùng chọn để sau, 2026-12-12).
 - MySQL local còn các bảng cũ `user`, `role`, `permission` và bảng nối của chúng, không còn dùng. Có thể xóa tay.
-- `TEST_GUIDE.md`, `*_SUMMARY.md`, `COMPLETION_CHECKLIST.md`, `DOCUMENTATION_INDEX.md` ở thư mục gốc đã lỗi thời.
+- `TEST_GUIDE.md`, `*_SUMMARY.md`, `COMPLETION_CHECKLIST.md`, `DOCUMENTATION_INDEX.md` (nay ở `docs/legacy/`) đã lỗi thời.
 - Token chưa tự refresh ở frontend: hết hạn sau 1 giờ thì người dùng phải đăng nhập lại.
 - HTTPS do reverse proxy đảm nhiệm khi triển khai, chưa cấu hình.
 - Danh sách điểm danh của buổi đã qua (giai đoạn 3) chỉ dựa vào `heldAt` hiện tại, nên học sinh đã bảo lưu rồi học lại vẫn hiện trong các buổi lúc đang bảo lưu. Tính học phí thì đã dùng lịch sử `enrollment_holds`.

@@ -1,0 +1,61 @@
+server:
+  port: 8888
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      httpclient:
+        connect-timeout: 3000      # ms to open a connection to a service
+        response-timeout: 120s     # longest wait for a service's answer (backups and Excel exports are slow)
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            # Origins allowed to call from a browser on another origin; comma-separated. In dev the Vite proxy
+            # makes calls same-origin, so this only matters when the frontend is served from elsewhere.
+            allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+            allowed-methods: GET,POST,PUT,PATCH,DELETE,OPTIONS
+            allowed-headers: "*"
+            exposed-headers: Content-Disposition,X-Request-Id,Retry-After
+            max-age: 3600
+      routes:
+        # /api/v1/identity/** → identity service /identity/** (its context path). Add one route per new service.
+        - id: identity-service
+          uri: ${IDENTITY_SERVICE_URL:http://localhost:8080}
+          predicates:
+            - Path=/api/v1/identity/**
+          filters:
+            - StripPrefix=2
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health     # GET /actuator/health
+  endpoint:
+    health:
+      show-details: never
+
+app:
+  gateway:
+    verify-uri: ${IDENTITY_SERVICE_URL:http://localhost:8080}/identity/auth/verify
+    verify-timeout: 5s
+    trusted-proxies: 0       # set to the number of reverse proxies (nginx...) in front of the gateway
+    public-paths:            # no token needed (identity service's own public POSTs)
+      - /api/v1/identity/auth/login
+      - /api/v1/identity/auth/verify
+      - /api/v1/identity/auth/logout
+      - /api/v1/identity/auth/refresh
+    rate-limit:
+      enabled: true
+      cleanup-after: 10m
+      rules:                 # first match wins; limit is per client IP
+        - name: login
+          paths: [/api/v1/identity/auth/login]
+          capacity: 20
+          period: 1m
+        - name: default
+          paths: [/api/v1/**]
+          capacity: 300
+          period: 1m
