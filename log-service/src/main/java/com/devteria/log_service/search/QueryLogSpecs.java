@@ -6,7 +6,7 @@ import java.util.Locale;
 
 import org.springframework.data.jpa.domain.Specification;
 
-import com.devteria.log_service.entity.QueryLog;
+import com.devteria.log_service.entity.RequestLog;
 
 import jakarta.persistence.criteria.Predicate;
 
@@ -15,7 +15,7 @@ final class QueryLogSpecs {
     private QueryLogSpecs() {
     }
 
-    static Specification<QueryLog> of(QueryLogFilter f) {
+    static Specification<RequestLog> of(QueryLogFilter f) {
         return (root, query, cb) -> {
             List<Predicate> where = new ArrayList<>();
             if (f.from() != null) {
@@ -41,7 +41,8 @@ final class QueryLogSpecs {
                 where.add(cb.or(cb.like(root.get("path"), like, '\\'), cb.like(root.get("pathPattern"), like, '\\')));
             }
             if (has(f.statementType())) {
-                where.add(cb.equal(root.get("statementType"), f.statementType().trim().toUpperCase(Locale.ROOT)));
+                where.add(cb.like(root.get("statementTypes"),
+                        "%," + escape(f.statementType().trim().toUpperCase(Locale.ROOT)) + ",%", '\\'));
             }
             if (has(f.table())) {
                 String table = f.table().trim().toLowerCase(Locale.ROOT);
@@ -53,9 +54,6 @@ final class QueryLogSpecs {
             if (has(f.requestId())) {
                 where.add(cb.equal(root.get("requestId"), f.requestId().trim()));
             }
-            if (has(f.source())) {
-                where.add(cb.equal(root.get("source"), f.source().trim().toUpperCase(Locale.ROOT)));
-            }
             if (f.minDurationMs() != null) {
                 where.add(cb.greaterThanOrEqualTo(root.get("durationMs"), f.minDurationMs()));
             }
@@ -64,7 +62,7 @@ final class QueryLogSpecs {
             }
             if (has(f.text())) {
                 String like = "%" + escape(f.text().trim().toLowerCase(Locale.ROOT)) + "%";
-                where.add(cb.like(cb.lower(root.get("rawSql")), like, '\\'));
+                where.add(cb.like(cb.lower(root.get("sqlText")), like, '\\'));
             }
             return cb.and(where.toArray(Predicate[]::new));
         };

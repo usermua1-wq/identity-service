@@ -26,7 +26,7 @@ public class QueryLogShipper {
     /** Where a batch goes; replaced in tests. */
     @FunctionalInterface
     public interface Sink {
-        void send(List<QueryEvent> batch);
+        void send(List<RequestEvent> batch);
     }
 
     private final QueryLogBuffer buffer;
@@ -71,7 +71,7 @@ public class QueryLogShipper {
     /** Sends everything waiting, batch by batch. */
     public synchronized void flush() {
         try {
-            List<QueryEvent> batch;
+            List<RequestEvent> batch;
             while (!(batch = buffer.drain(Math.max(properties.batchSize(), 1))).isEmpty()) {
                 try {
                     sink.send(batch);
@@ -90,7 +90,7 @@ public class QueryLogShipper {
         Instant now = Instant.now(clock);
         if (Duration.between(lastWarning, now).compareTo(Duration.ofMinutes(1)) >= 0) {
             lastWarning = now;
-            log.warn("Query log service unreachable at {} ({}); {} queries dropped so far", properties.endpoint(),
+            log.warn("Query log service unreachable at {} ({}); {} records dropped so far", properties.endpoint(),
                     e.getMessage(), buffer.dropped());
         }
     }

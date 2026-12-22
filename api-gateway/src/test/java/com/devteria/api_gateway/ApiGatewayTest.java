@@ -149,6 +149,19 @@ class ApiGatewayTest {
         }
 
         @Test
+        void onlyTheLogScreensTokenCheckIsKeptOutOfTheQueryLog() {
+            for (String uri : new String[] {"/api/v1/log/queries", "/api/v1/identity/me"}) {
+                client.get().uri(uri).header(HttpHeaders.AUTHORIZATION, "Bearer " + StubService.GOOD_TOKEN)
+                        .header("X-Query-Log", "off") // a client can't switch it off itself
+                        .exchange().expectStatus().isOk();
+            }
+            assertThat(STUB.receivedAt("/identity/auth/verify"))
+                    .extracting(r -> r.headers().getFirst("X-Query-Log")).containsExactly("off", null);
+            assertThat(STUB.receivedAt("/identity/me")).singleElement()
+                    .satisfies(r -> assertThat(r.headers().getFirst("X-Query-Log")).isNull());
+        }
+
+        @Test
         void internalEndpointsAreNotReachableFromOutside() {
             client.post().uri("/api/v1/log/internal/queries").header("X-Ingest-Key", "dev-log-ingest-key")
                     .contentType(MediaType.APPLICATION_JSON).bodyValue("[]")

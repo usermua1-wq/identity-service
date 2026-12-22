@@ -1,16 +1,14 @@
 import { logHttp, unwrap } from './client';
 import type { Page } from './types';
 
-/** Log service (log-service/, see its TECHNICAL.md): every SQL statement the services ran. ADMIN only. */
+/** Log service (log-service/, see its TECHNICAL.md): one record per user action (API call) with the SQL it ran. ADMIN only. */
 
 export type StatementType = 'SELECT' | 'INSERT' | 'UPDATE' | 'DELETE' | 'OTHER';
-export type QuerySource = 'REQUEST' | 'JOB' | 'STARTUP' | 'BACKGROUND';
 
 export interface QueryLogSummary {
   id: number;
   occurredAt: string;
   service: string;
-  source: QuerySource;
   apiName?: string;
   httpMethod?: string;
   pathPattern?: string;
@@ -18,12 +16,12 @@ export interface QueryLogSummary {
   httpStatus?: number;
   requestId?: string;
   username?: string;
-  statementType: StatementType;
+  queryCount: number;
+  statementTypes: StatementType[];
   tables: string[];
   durationMs: number;
   success: boolean;
   error?: string;
-  sqlPreview: string;
 }
 
 export interface QueryParam {
@@ -33,12 +31,22 @@ export interface QueryParam {
   value: string | null;
 }
 
-export interface QueryLogDetail {
-  summary: QueryLogSummary;
-  thread?: string;
+/** One statement of an action, in the order they ran. */
+export interface LoggedQuery {
+  index: number;
+  statementType: StatementType;
+  tables: string[];
+  durationMs: number;
+  success: boolean;
+  error?: string;
   prettySql: string;
   rawSql: string;
   params: QueryParam[];
+}
+
+export interface QueryLogDetail {
+  summary: QueryLogSummary;
+  queries: LoggedQuery[];
 }
 
 export interface QueryApi {
@@ -53,7 +61,6 @@ export interface QueryFacets {
   apis: QueryApi[];
   tables: string[];
   statementTypes: StatementType[];
-  sources: QuerySource[];
 }
 
 /** Every filter set narrows the result. `api` is an exact name or a prefix (admin, admin.classes, ...). */
@@ -68,7 +75,6 @@ export interface QueryLogFilter {
   table?: string;
   username?: string;
   requestId?: string;
-  source?: QuerySource;
   minDurationMs?: number;
   success?: boolean;
   text?: string;

@@ -4,6 +4,7 @@ import {
   Button,
   Card,
   Col,
+  Collapse,
   DatePicker,
   Descriptions,
   Input,
@@ -22,17 +23,19 @@ import { errorMessage } from '../../api/errors';
 import {
   apiPrefixes,
   queryLogApi,
+  type LoggedQuery,
   type QueryFacets,
   type QueryLogDetail,
   type QueryLogFilter,
   type QueryLogSummary,
-  type QuerySource,
   type StatementType,
 } from '../../api/queryLogs';
 import type { Page } from '../../api/types';
 import { Select } from '../../components/Select';
 
 const PAGE_SIZE = 50;
+/** Tables shown on a row; the rest are in a tooltip. */
+const MAX_TABLES = 4;
 
 const TYPE_COLORS: Record<StatementType, string> = {
   SELECT: 'blue',
@@ -40,13 +43,6 @@ const TYPE_COLORS: Record<StatementType, string> = {
   UPDATE: 'orange',
   DELETE: 'red',
   OTHER: 'default',
-};
-
-const SOURCE_LABELS: Record<QuerySource, string> = {
-  REQUEST: 'Gọi API',
-  JOB: 'Job định kỳ',
-  STARTUP: 'Khởi động',
-  BACKGROUND: 'Chạy nền',
 };
 
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
@@ -77,11 +73,49 @@ function SqlBlock({ sql }: { sql: string }) {
   );
 }
 
-/** One query in full, loaded when its row is opened. */
-function QueryDetail({ id }: { id: number }) {
+/** One statement of an action: pretty SQL with its values, the SQL as sent, and the parameters. */
+function QueryBody({ query, copy }: { query: LoggedQuery; copy: (text: string) => void }) {
+  const [showRaw, setShowRaw] = useState(false);
+  return (
+    <div>
+      {query.error && <Typography.Paragraph type="danger">Lỗi: {query.error}</Typography.Paragraph>}
+      <div style={{ display: 'flex', gap: 8, marginBottom: 4 }}>
+        <Button size="small" onClick={() => copy(query.prettySql)}>
+          Chép SQL
+        </Button>
+        <Button size="small" onClick={() => setShowRaw((v) => !v)}>
+          {showRaw ? 'Ẩn SQL Hibernate' : 'Xem SQL Hibernate gửi đi (có dấu ?)'}
+        </Button>
+      </div>
+      <SqlBlock sql={query.prettySql} />
+      {showRaw && <pre className="sql-block">{query.rawSql}</pre>}
+      {query.params.length > 0 && (
+        <Table
+          size="small"
+          rowKey="index"
+          pagination={false}
+          dataSource={query.params}
+          style={{ maxWidth: 900 }}
+          columns={[
+            { title: '#', dataIndex: 'index', width: 50 },
+            { title: 'Tham số', dataIndex: 'name', render: (v: string) => <Typography.Text code>{v}</Typography.Text> },
+            { title: 'Kiểu', dataIndex: 'type', width: 110 },
+            {
+              title: 'Giá trị',
+              dataIndex: 'value',
+              render: (v?: string | null) => (v == null ? <Tag>NULL</Tag> : <Typography.Text>{v}</Typography.Text>),
+            },
+          ]}
+        />
+      )}
+    </div>
+  );
+}
+
+/** One action in full, loaded when its row is opened: its statements in order, each opened on click. */
+function ActionDetail({ id }: { id: number }) {
   const { message } = App.useApp();
   const [detail, setDetail] = useState<QueryLogDetail>();
-  const [showRaw, setShowRaw] = useState(false);
 
   useEffect(() => {
     queryLogApi.get(id).then(setDetail).catch((e) => message.error(errorMessage(e)));
@@ -96,56 +130,51 @@ function QueryDetail({ id }: { id: number }) {
       message.error('Không chép được, hãy bôi đen và chép tay.');
     }
   };
-  const s = detail.summary;
+  const { summary, queries } = detail;
+  const omitted = summary.queryCount - queries.length;
   return (
     <div>
-      <Descriptions size="small" column={{ xs: 1, md: 2, xl: 3 }} style={{ marginBottom: 8 }}>
-        <Descriptions.Item label="API">
-          <Typography.Text code>{s.apiName ?? '—'}</Typography.Text>
-        </Descriptions.Item>
-        <Descriptions.Item label="Đường dẫn">
-          {s.httpMethod ? `${s.httpMethod} ${s.path ?? ''}` : '—'}
-        </Descriptions.Item>
-        <Descriptions.Item label="Mẫu đường dẫn">{s.pathPattern ?? '—'}</Descriptions.Item>
-        <Descriptions.Item label="Luồng">{detail.thread ?? '—'}</Descriptions.Item>
-        <Descriptions.Item label="Bảng">{s.tables.join(', ') || '—'}</Descriptions.Item>
-        <Descriptions.Item label="Thời gian">{s.durationMs} ms</Descriptions.Item>
+      <Descriptions size="small" column={{ xs: 1, md: 2 }} style={{ marginBottom: 8 }}>
+        <Descriptions.Item label="Đường dẫn">{`${summary.httpMethod ?? ''} ${summary.path ?? ''}`}</Descriptions.Item>
+        <Descriptions.Item label="Mẫu đường dẫn">{summary.pathPattern ?? '—'}</Descriptions.Item>
+        <Descriptions.Item label="Request ID">{summary.requestId ?? '—'}</Descriptions.Item>
+        <Descriptions.Item label="Thời gian SQL">{summary.durationMs} ms</Descriptions.Item>
       </Descriptions>
-      {s.error && <Typography.Paragraph type="danger">Lỗi: {s.error}</Typography.Paragraph>}
-      <div style={{ display: 'flex', gap: 8, marginBottom: 4 }}>
-        <Button size="small" onClick={() => copy(detail.prettySql)}>
-          Chép SQL
-        </Button>
-        <Button size="small" onClick={() => setShowRaw((v) => !v)}>
-          {showRaw ? 'Ẩn SQL gốc' : 'Xem SQL gốc (có dấu ?)'}
-        </Button>
-      </div>
-      <SqlBlock sql={detail.prettySql} />
-      {showRaw && <pre className="sql-block">{detail.rawSql}</pre>}
-      {detail.params.length > 0 && (
-        <Table
-          size="small"
-          rowKey="index"
-          pagination={false}
-          dataSource={detail.params}
-          style={{ maxWidth: 900 }}
-          columns={[
-            { title: '#', dataIndex: 'index', width: 50 },
-            { title: 'Tham số', dataIndex: 'name', render: (v: string) => <Typography.Text code>{v}</Typography.Text> },
-            { title: 'Kiểu', dataIndex: 'type', width: 110 },
-            {
-              title: 'Giá trị',
-              dataIndex: 'value',
-              render: (v: string | null) => (v === null ? <Tag>NULL</Tag> : <Typography.Text>{v}</Typography.Text>),
-            },
-          ]}
-        />
+      <Button
+        size="small"
+        style={{ marginBottom: 8 }}
+        onClick={() => copy(queries.map((q) => `${q.prettySql};`).join('\n\n'))}
+      >
+        Chép tất cả {queries.length} câu
+      </Button>
+      <Collapse
+        size="small"
+        defaultActiveKey={queries.length === 1 ? ['1'] : []}
+        items={queries.map((q) => ({
+          key: String(q.index),
+          label: (
+            <span>
+              {q.index}. <Tag color={TYPE_COLORS[q.statementType]}>{q.statementType}</Tag>
+              {q.tables.join(', ')}
+              {!q.success && (
+                <Tag color="error" style={{ marginLeft: 8 }}>
+                  Lỗi
+                </Tag>
+              )}
+            </span>
+          ),
+          extra: <Typography.Text type="secondary">{q.durationMs} ms</Typography.Text>,
+          children: <QueryBody query={q} copy={copy} />,
+        }))}
+      />
+      {omitted > 0 && (
+        <Typography.Text type="secondary">Còn {omitted} câu nữa không được lưu vì thao tác chạy quá nhiều câu.</Typography.Text>
       )}
     </div>
   );
 }
 
-/** Query log: every SQL statement the services ran, searchable by module, API and the details of the query. */
+/** Query log: one row per user action (API call) with the SQL it ran, searchable by module, API and SQL details. */
 export function QueryLogsPage() {
   const { message } = App.useApp();
   const [facets, setFacets] = useState<QueryFacets>();
@@ -224,7 +253,7 @@ export function QueryLogsPage() {
     {
       title: 'Thời điểm',
       dataIndex: 'occurredAt',
-      width: 120,
+      width: 100,
       render: (v: string) => (
         <Tooltip title={dayjs(v).format('DD/MM/YYYY HH:mm:ss.SSS')}>{dayjs(v).format('HH:mm:ss DD/MM')}</Tooltip>
       ),
@@ -232,12 +261,14 @@ export function QueryLogsPage() {
     {
       title: 'Module',
       dataIndex: 'service',
+      width: 130,
       responsive: ['lg'],
       render: (v: string) => <a onClick={() => set({ service: v })}>{v}</a>,
     },
     {
       title: 'API',
       key: 'api',
+      width: 270,
       render: (_, q) => (
         <div>
           {q.apiName ? (
@@ -249,7 +280,7 @@ export function QueryLogsPage() {
           )}
           <div>
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {q.source === 'REQUEST' ? `${q.httpMethod ?? ''} ${q.path ?? ''}` : SOURCE_LABELS[q.source]}
+              {`${q.httpMethod ?? ''} ${q.path ?? ''}`}
             </Typography.Text>
           </div>
         </div>
@@ -260,16 +291,25 @@ export function QueryLogsPage() {
       key: 'sql',
       render: (_, q) => (
         <div>
-          <Tag color={TYPE_COLORS[q.statementType]}>{q.statementType}</Tag>
-          {q.tables.map((t) => (
-            <Tag key={t} style={{ cursor: 'pointer' }} onClick={() => set({ table: t })}>
+          <Typography.Text strong style={{ marginRight: 8 }}>
+            {q.queryCount} câu
+          </Typography.Text>
+          {q.statementTypes.map((t) => (
+            <Tag key={t} color={TYPE_COLORS[t]}>
               {t}
             </Tag>
           ))}
-          <div>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }} ellipsis={{ tooltip: q.sqlPreview }}>
-              {q.sqlPreview}
-            </Typography.Text>
+          <div style={{ marginTop: 4 }}>
+            {q.tables.slice(0, MAX_TABLES).map((t) => (
+              <Tag key={t} style={{ cursor: 'pointer' }} onClick={() => set({ table: t })}>
+                {t}
+              </Tag>
+            ))}
+            {q.tables.length > MAX_TABLES && (
+              <Tooltip title={q.tables.slice(MAX_TABLES).join(', ')}>
+                <Tag>+{q.tables.length - MAX_TABLES}</Tag>
+              </Tooltip>
+            )}
           </div>
         </div>
       ),
@@ -277,13 +317,14 @@ export function QueryLogsPage() {
     {
       title: 'ms',
       dataIndex: 'durationMs',
-      width: 70,
+      width: 60,
       align: 'right',
       render: (v: number) => (v >= 100 ? <Typography.Text type="danger">{v}</Typography.Text> : v),
     },
     {
       title: 'Người dùng',
       dataIndex: 'username',
+      width: 120,
       responsive: ['md'],
       render: (v?: string) => (v ? <a onClick={() => setDraftAndFilter({ username: v })}>{v}</a> : '—'),
     },
@@ -291,10 +332,10 @@ export function QueryLogsPage() {
       title: 'Request',
       dataIndex: 'requestId',
       responsive: ['xl'],
-      width: 120,
+      width: 110,
       render: (v?: string) =>
         v ? (
-          <Tooltip title="Xem mọi câu lệnh của request này">
+          <Tooltip title="Lọc theo request này">
             <a onClick={() => setDraftAndFilter({ requestId: v })}>{v.slice(0, 8)}…</a>
           </Tooltip>
         ) : (
@@ -322,7 +363,7 @@ export function QueryLogsPage() {
     <Card>
       <Typography.Title level={4}>Nhật ký truy vấn</Typography.Title>
       <Typography.Paragraph type="secondary">
-        Mọi câu SQL các module đã chạy. Tên API theo dạng <Typography.Text code>khu-vực.tài-nguyên.hành-động</Typography.Text>
+        Mỗi dòng là một thao tác của người dùng (tìm kiếm, xem, lưu…), mở ra để xem các câu SQL nó đã chạy. Tên API theo dạng <Typography.Text code>khu-vực.tài-nguyên.hành-động</Typography.Text>
         {' '}(ví dụ <Typography.Text code>admin.classes.list</Typography.Text>): gõ càng chi tiết thì kết quả càng
         hẹp, <Typography.Text code>admin</Typography.Text> → <Typography.Text code>admin.classes</Typography.Text> →{' '}
         <Typography.Text code>admin.classes.close</Typography.Text>.
@@ -409,17 +450,6 @@ export function QueryLogsPage() {
           <Select
             allowClear
             showSearch={false}
-            placeholder="Nguồn"
-            value={filter.source}
-            options={Object.entries(SOURCE_LABELS).map(([value, label]) => ({ value, label }))}
-            style={{ width: '100%' }}
-            onChange={(source?: QuerySource) => set({ source })}
-          />
-        </Col>
-        <Col xs={12} sm={6} md={4} xl={4}>
-          <Select
-            allowClear
-            showSearch={false}
             placeholder="Kết quả"
             value={filter.success === undefined ? undefined : String(filter.success)}
             options={[
@@ -460,7 +490,7 @@ export function QueryLogsPage() {
         <Col xs={12} sm={6} md={4} xl={4}>
           <InputNumber
             min={0}
-            placeholder="Chậm hơn (ms)"
+            placeholder="SQL chậm hơn (ms)"
             value={draft.minDurationMs}
             style={{ width: '100%' }}
             onChange={(v) => setDraft((d) => ({ ...d, minDurationMs: v ?? undefined }))}
@@ -490,14 +520,17 @@ export function QueryLogsPage() {
         loading={loading}
         columns={columns}
         dataSource={data?.items}
-        scroll={{ x: true }}
-        expandable={{ expandedRowRender: (q) => <QueryDetail id={q.id} /> }}
+        // Fixed widths: with automatic ones the long SQL line squeezes the other columns to a few letters.
+        // The SQL column has no width and takes the rest.
+        tableLayout="fixed"
+        scroll={{ x: 1240 }}
+        expandable={{ expandedRowRender: (q) => <ActionDetail id={q.id} /> }}
         pagination={{
           current: (data?.page ?? 0) + 1,
           pageSize: data?.size ?? PAGE_SIZE,
           total: data?.totalElements ?? 0,
           showSizeChanger: false,
-          showTotal: (total) => `${total} câu lệnh`,
+          showTotal: (total) => `${total} thao tác`,
           onChange: (page) => setFilter((f) => ({ ...f, page: page - 1 })),
         }}
       />

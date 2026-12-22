@@ -24,6 +24,8 @@ import reactor.core.publisher.Mono;
 @Component
 public class RequestIdFilter implements WebFilter, Ordered {
     public static final String HEADER = "X-Request-Id";
+    /** Service-to-service header: "off" keeps a call's SQL out of the query log. Never accepted from clients. */
+    public static final String QUERY_LOG = "X-Query-Log";
     private static final Pattern SAFE_ID = Pattern.compile("[A-Za-z0-9._-]{1,64}");
     private static final Logger log = LoggerFactory.getLogger("gateway.access");
 
@@ -47,7 +49,10 @@ public class RequestIdFilter implements WebFilter, Ordered {
                 ? incoming
                 : UUID.randomUUID().toString();
         ServerWebExchange mutated = exchange.mutate()
-                .request(r -> r.headers(h -> h.set(HEADER, requestId)))
+                .request(r -> r.headers(h -> {
+                    h.set(HEADER, requestId);
+                    h.remove(QUERY_LOG); // only the services themselves may switch query logging off
+                }))
                 .build();
         mutated.getResponse().getHeaders().set(HEADER, requestId);
 

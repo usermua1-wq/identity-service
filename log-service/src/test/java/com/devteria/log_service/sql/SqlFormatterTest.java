@@ -19,11 +19,11 @@ class SqlFormatterTest {
                 "'admin'", "'LOCKED'");
         assertThat(r.pretty()).isEqualTo("""
                 SELECT
-                    u1_0.id,
-                    u1_0.username
-                FROM users u1_0
-                WHERE u1_0.username = 'admin'  --[username]
-                    AND u1_0.status <> 'LOCKED'  --[status]""");
+                    id,
+                    username
+                FROM users
+                WHERE username = 'admin'  --[username]
+                    AND status <> 'LOCKED'  --[status]""");
         assertThat(r.paramNames()).containsExactly("username", "status");
         assertThat(r.statementType()).isEqualTo("SELECT");
         assertThat(r.tables()).containsExactly("users");
@@ -80,12 +80,12 @@ class SqlFormatterTest {
         assertThat(r.paramNames()).containsExactly("full_name", "offset", "limit");
         assertThat(r.pretty()).isEqualTo("""
                 SELECT
-                    s1_0.id
-                FROM students s1_0
-                LEFT JOIN schools s2_0
-                    ON s2_0.id = s1_0.school_id
-                WHERE LOWER(s1_0.full_name) LIKE LOWER(<full_name>) ESCAPE '\\\\'  --[full_name]
-                ORDER BY s1_0.code DESC
+                    students.id
+                FROM students
+                LEFT JOIN schools
+                    ON schools.id = students.school_id
+                WHERE LOWER(students.full_name) LIKE LOWER(<full_name>) ESCAPE '\\\\'  --[full_name]
+                ORDER BY students.code DESC
                 OFFSET <offset> ROWS  --[offset]
                 FETCH FIRST <limit> ROWS ONLY  --[limit]""");
         assertThat(r.tables()).containsExactly("students", "schools");
@@ -98,15 +98,15 @@ class SqlFormatterTest {
         assertThat(r.paramNames()).containsExactly("student_id", "closed");
         assertThat(r.pretty()).isEqualTo("""
                 SELECT
-                    c1_0.id
-                FROM classes c1_0
-                WHERE c1_0.id IN (
+                    classes.id
+                FROM classes
+                WHERE classes.id IN (
                     SELECT
-                        e1_0.class_id
-                    FROM enrollments e1_0
-                    WHERE e1_0.student_id = <student_id>  --[student_id]
+                        enrollments.class_id
+                    FROM enrollments
+                    WHERE enrollments.student_id = <student_id>  --[student_id]
                 )
-                    AND c1_0.closed = <closed>  --[closed]""");
+                    AND classes.closed = <closed>  --[closed]""");
         assertThat(r.tables()).containsExactly("classes", "enrollments");
     }
 
@@ -117,14 +117,14 @@ class SqlFormatterTest {
                 "'%an%'", "'%an%'", "1", "2", "3", "4");
         assertThat(r.pretty()).isEqualTo("""
                 SELECT
-                    COUNT(s1_0.id)
-                FROM students s1_0
+                    COUNT(id)
+                FROM students
                 WHERE (
-                        LOWER(s1_0.full_name) LIKE '%an%' ESCAPE ''  --[full_name]
-                        OR s1_0.parent_phone LIKE '%an%' ESCAPE ''  --[parent_phone]
+                        LOWER(full_name) LIKE '%an%' ESCAPE ''  --[full_name]
+                        OR parent_phone LIKE '%an%' ESCAPE ''  --[parent_phone]
                     )
-                    AND s1_0.level_id IN (1, 2)  --[level_id]
-                    AND (s1_0.a BETWEEN 3 AND 4)  --[a]""");
+                    AND level_id IN (1, 2)  --[level_id]
+                    AND (a BETWEEN 3 AND 4)  --[a]""");
     }
 
     @Test

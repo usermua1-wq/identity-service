@@ -17,12 +17,13 @@ import com.devteria.log_service.sql.SqlToken.Kind;
  *
  * <pre>
  * SELECT
- *     u1_0.id,
- *     u1_0.username
- * FROM users u1_0
- * WHERE u1_0.username = 'admin'  --[username]
+ *     id,
+ *     username
+ * FROM users
+ * WHERE username = 'admin'  --[username]
  * </pre>
  *
+ * Hibernate's made-up table aliases ({@code u1_0}) give way to the table names ({@link SqlAliases}).
  * The result is still valid SQL (values are written as MySQL literals), so it can be pasted into a client.
  */
 public final class SqlFormatter {
@@ -77,7 +78,7 @@ public final class SqlFormatter {
     }
 
     public static Result format(String sql, ValueRenderer renderer) {
-        List<SqlToken> tokens = SqlTokenizer.tokenize(sql == null ? "" : sql);
+        List<SqlToken> tokens = SqlAliases.readable(SqlTokenizer.tokenize(sql == null ? "" : sql));
         List<String> names = ParamNamer.names(tokens);
         SqlFormatter formatter = new SqlFormatter(tokens, names, renderer);
         String pretty = formatter.layout();

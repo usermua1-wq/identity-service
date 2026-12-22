@@ -26,6 +26,9 @@ import jakarta.servlet.http.HttpServletResponse;
  */
 @Component
 public class AdminOnlyInterceptor implements HandlerInterceptor {
+    /** Tells the identity service not to log the queries of this check: reading the log must not fill the log. */
+    static final String NO_QUERY_LOG = "X-Query-Log";
+
     private final RestClient restClient;
     private final AppLogProperties properties;
 
@@ -48,6 +51,7 @@ public class AdminOnlyInterceptor implements HandlerInterceptor {
             body = restClient.get()
                     .uri(properties.identityMeUri())
                     .header(HttpHeaders.AUTHORIZATION, authorization)
+                    .header(NO_QUERY_LOG, "off")
                     .retrieve()
                     .body(Map.class);
         } catch (RestClientResponseException e) {

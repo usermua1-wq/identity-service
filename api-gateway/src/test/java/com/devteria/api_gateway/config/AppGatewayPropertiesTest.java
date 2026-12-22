@@ -12,7 +12,7 @@ class AppGatewayPropertiesTest {
 
     @Test
     void missingVerifyUriMeansTheGatewayConfigWasNotLoaded() {
-        assertThatThrownBy(() -> new AppGatewayProperties(null, null, null, 0, null, null))
+        assertThatThrownBy(() -> new AppGatewayProperties(null, null, null, 0, null, null, null))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("api-gateway's application.yaml was not loaded");
     }

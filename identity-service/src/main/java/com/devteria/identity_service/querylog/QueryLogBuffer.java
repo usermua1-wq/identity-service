@@ -7,18 +7,18 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Bounded queue between the threads that run queries and the shipper. Never blocks: when the log service is down
- * for long and the queue is full, new queries are dropped and counted instead of slowing the app.
+ * Bounded queue between the threads that handle requests and the shipper. Never blocks: when the log service is down
+ * for long and the queue is full, new records are dropped and counted instead of slowing the app.
  */
 public class QueryLogBuffer {
-    private final BlockingQueue<QueryEvent> queue;
+    private final BlockingQueue<RequestEvent> queue;
     private final AtomicLong dropped = new AtomicLong();
 
     public QueryLogBuffer(int capacity) {
         this.queue = new ArrayBlockingQueue<>(Math.max(capacity, 1));
     }
 
-    public void offer(QueryEvent event) {
+    public void offer(RequestEvent event) {
         if (!queue.offer(event)) {
             dropped.incrementAndGet();
         }
@@ -28,8 +28,8 @@ public class QueryLogBuffer {
         dropped.addAndGet(count);
     }
 
-    public List<QueryEvent> drain(int max) {
-        List<QueryEvent> out = new ArrayList<>(Math.min(max, queue.size()));
+    public List<RequestEvent> drain(int max) {
+        List<RequestEvent> out = new ArrayList<>(Math.min(max, queue.size()));
         queue.drainTo(out, max);
         return out;
     }
@@ -38,7 +38,7 @@ public class QueryLogBuffer {
         return queue.size();
     }
 
-    /** Queries lost so far (queue full, too many in one request, or a failed send). */
+    /** Records lost so far (queue full or a failed send). */
     public long dropped() {
         return dropped.get();
     }

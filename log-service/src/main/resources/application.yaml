@@ -33,8 +33,8 @@ app:
   # The search screens are for ADMIN only: the caller's token is checked against the identity service.
   identity-me-uri: ${IDENTITY_SERVICE_URL:http://localhost:8080}/identity/me
   retention:
-    days: 7                    # queries older than this are deleted
-    cron: "0 30 3 * * *"       # every night at 3:30
+    days: 3                    # queries older than 3 days (counted back from now) are deleted
+    cron: "0 0 * * * *"        # every hour, on the hour
   format:
     max-value-length: 300      # longer parameter values are cut in the pretty SQL (full raw value stays in params)
     masked-params:             # parameter names whose values are never stored

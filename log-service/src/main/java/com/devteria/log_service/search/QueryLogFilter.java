@@ -12,14 +12,13 @@ import java.time.Instant;
  *                      class API, {@code admin.classes.close} → that one
  * @param httpMethod    exact
  * @param path          part of the request path or path pattern
- * @param statementType SELECT, INSERT, UPDATE, DELETE, OTHER
- * @param table         a table the statement names, exact
+ * @param statementType the action ran at least one: SELECT, INSERT, UPDATE, DELETE, OTHER
+ * @param table         a table one of its statements names, exact
  * @param username      exact
- * @param requestId     exact: every query of one request
- * @param source        REQUEST, JOB, STARTUP, BACKGROUND
- * @param minDurationMs slow queries: duration at least this
- * @param success       true: only ones that worked; false: only failures
- * @param text          part of the SQL text (raw, case-insensitive)
+ * @param requestId     exact
+ * @param minDurationMs slow actions: total time in the database at least this
+ * @param success       true: every statement worked; false: one failed
+ * @param text          part of the SQL text as shown (case-insensitive)
  */
 public record QueryLogFilter(
         Instant from,
@@ -32,7 +31,6 @@ public record QueryLogFilter(
         String table,
         String username,
         String requestId,
-        String source,
         Long minDurationMs,
         Boolean success,
         String text) {

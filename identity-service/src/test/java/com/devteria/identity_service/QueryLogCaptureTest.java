@@ -20,7 +20,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.devteria.identity_service.querylog.QueryEvent;
+import com.devteria.identity_service.querylog.RequestEvent;
 import com.devteria.identity_service.querylog.QueryLogShipper;
 import com.devteria.identity_service.repository.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -32,6 +32,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 @SpringBootTest(properties = {
         "app.query-log.enabled=true",
         "app.query-log.flush-interval=1h", // the test flushes by hand
+        "app.query-log.ignored-apis=GET /me,GET /me/notifications/unread-count",
         "spring.datasource.url=jdbc:h2:mem:querylogtest;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;MODE=MySQL"
 })
 @AutoConfigureMockMvc
@@ -39,7 +40,7 @@ class QueryLogCaptureTest {
 
     @TestConfiguration
     static class SinkConfig {
-        static final List<QueryEvent> SENT = new ArrayList<>();
+        static final List<RequestEvent> SENT = new ArrayList<>();
 
         @Bean
         @Primary
@@ -69,7 +70,7 @@ class QueryLogCaptureTest {
         }
     }
 
-    List<QueryEvent> sent() {
+    List<RequestEvent> sent() {
         shipper.flush();
         synchronized (SinkConfig.SENT) {
             return List.copyOf(SinkConfig.SENT);
@@ -77,55 +78,69 @@ class QueryLogCaptureTest {
     }
 
     @Test
-    void requestQueriesCarryTheRequestAndTheirValues() throws Exception {
+    void oneRequestIsOneRecordWithItsValues() throws Exception {
         int status = mvc.perform(post("/auth/login").header("X-Request-Id", "req-login-1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"nobody\",\"password\":\"whatever\"}"))
                 .andReturn().getResponse().getStatus();
         assertThat(status).isGreaterThanOrEqualTo(400); // wrong login
 
-        List<QueryEvent> events = sent().stream().filter(e -> "req-login-1".equals(e.requestId())).toList();
-        assertThat(events).isNotEmpty();
-        QueryEvent lookup = events.stream().filter(e -> e.sql().toLowerCase().replace("\"", "").contains("from users")).findFirst()
-                .orElseThrow();
-        assertThat(lookup.source()).isEqualTo("REQUEST");
-        assertThat(lookup.service()).isEqualTo("identity-service");
-        assertThat(lookup.httpMethod()).isEqualTo("POST");
-        assertThat(lookup.path()).isEqualTo("/auth/login");
-        assertThat(lookup.pathPattern()).isEqualTo("/auth/login");
-        assertThat(lookup.httpStatus()).isEqualTo(status);
-        assertThat(lookup.params()).contains(new QueryEvent.Param("string", "nobody"));
-        assertThat(lookup.success()).isTrue();
-    }
-
-    @Test
-    void loggedInUserAndMatchedPatternAreRecorded() throws Exception {
-        String body = mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"admin\",\"password\":\"admin\"}"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        String token = json.readTree(body).get("result").get("token").asText();
-
-        mvc.perform(get("/me").header("Authorization", "Bearer " + token).header("X-Request-Id", "req-me-1"))
-                .andExpect(status().isOk());
-
-        List<QueryEvent> me = sent().stream().filter(e -> "req-me-1".equals(e.requestId())).toList();
-        assertThat(me).isNotEmpty().allSatisfy(e -> {
-            assertThat(e.username()).isEqualTo("admin");
-            assertThat(e.pathPattern()).isEqualTo("/me");
-            assertThat(e.httpStatus()).isEqualTo(200);
+        assertThat(sent()).singleElement().satisfies(e -> {
+            assertThat(e.service()).isEqualTo("identity-service");
+            assertThat(e.requestId()).isEqualTo("req-login-1");
+            assertThat(e.httpMethod()).isEqualTo("POST");
+            assertThat(e.path()).isEqualTo("/auth/login");
+            assertThat(e.pathPattern()).isEqualTo("/auth/login");
+            assertThat(e.httpStatus()).isEqualTo(status);
+            assertThat(e.queries()).anySatisfy(q -> {
+                assertThat(q.sql().toLowerCase().replace("\"", "")).contains("from users");
+                assertThat(q.params()).contains(new RequestEvent.Param("string", "nobody"));
+                assertThat(q.success()).isTrue();
+            });
         });
     }
 
     @Test
-    void queriesOutsideARequestAreNamedAfterTheirCaller() throws Exception {
+    void onlyWhatTheUserDoesIsRecordedWithoutTheTokenChecks() throws Exception {
+        String body = mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"admin\",\"password\":\"admin\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String bearer = "Bearer " + json.readTree(body).get("result").get("token").asText();
+        clear();
+
+        mvc.perform(post("/me/change-password").header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"admin\",\"newPassword\":\"Admin@12345\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/me").header("Authorization", bearer)).andExpect(status().isOk());
+        mvc.perform(get("/me/notifications/unread-count").header("Authorization", bearer)).andExpect(status().isOk());
+        mvc.perform(get("/admin/users").header("Authorization", bearer)).andExpect(status().isOk());
+
+        List<RequestEvent> events = sent();
+        assertThat(events).extracting(RequestEvent::pathPattern)
+                .containsExactly("/me/change-password", "/admin/users");
+        assertThat(events).allSatisfy(e -> {
+            assertThat(e.username()).isEqualTo("admin");
+            assertThat(e.queries()).isNotEmpty()
+                    .noneMatch(q -> q.sql().toLowerCase().contains("invalidated"));
+        });
+        assertThat(events.get(0).queries()).anyMatch(q -> q.sql().toLowerCase().startsWith("update"));
+    }
+
+    @Test
+    void callsMadeForTheLogScreenAreNotLogged() throws Exception {
+        mvc.perform(post("/auth/login").header("X-Request-Id", "req-off").header("X-Query-Log", "off")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"nobody\",\"password\":\"whatever\"}"));
+        assertThat(sent()).noneMatch(e -> "/auth/login".equals(e.path()));
+    }
+
+    @Test
+    void queriesOutsideARequestAreNotRecorded() throws Exception {
         Thread worker = new Thread(() -> userRepository.count(), "worker-1");
         worker.start();
         worker.join();
-
-        QueryEvent event = sent().stream().filter(e -> "worker-1".equals(e.thread())).findFirst().orElseThrow();
-        assertThat(event.source()).isEqualTo("BACKGROUND");
-        assertThat(event.apiName()).isEqualTo("background.queryLogCaptureTest.queriesOutsideARequestAreNamedAfterTheirCaller");
-        assertThat(event.requestId()).isNull();
+        assertThat(sent()).isEmpty();
     }
 }

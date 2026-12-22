@@ -3,48 +3,45 @@ package com.devteria.log_service.ingest;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
+import java.util.StringJoiner;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.devteria.log_service.config.AppLogProperties;
-import com.devteria.log_service.entity.QueryLog;
+import com.devteria.log_service.entity.RequestLog;
 import com.devteria.log_service.naming.ApiNames;
-import com.devteria.log_service.repository.QueryLogRepository;
+import com.devteria.log_service.repository.RequestLogRepository;
 import com.devteria.log_service.sql.SqlFormatter;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-/** Turns incoming events into stored, formatted, searchable rows. */
+/** Turns each incoming request, with all its queries, into one stored, searchable row. */
 @Service
 public class IngestService {
-    private final QueryLogRepository repository;
+    /** Fits MySQL mediumtext (16 MB) even with 4-byte characters. */
+    private static final int MAX_TEXT = 4_000_000;
+
+    private final RequestLogRepository repository;
     private final ObjectMapper objectMapper;
     private final Clock clock;
-    private final Set<String> maskedNames;
-    private final int maxValueLength;
+    private final QueryRenderer renderer;
 
-    public IngestService(QueryLogRepository repository, ObjectMapper objectMapper, Clock clock,
-            AppLogProperties properties) {
+    public IngestService(RequestLogRepository repository, ObjectMapper objectMapper, Clock clock,
+            QueryRenderer renderer) {
         this.repository = repository;
         this.objectMapper = objectMapper;
         this.clock = clock;
-        this.maskedNames = properties.format().maskedParams().stream()
-                .map(s -> s.toLowerCase(Locale.ROOT)).collect(Collectors.toUnmodifiableSet());
-        this.maxValueLength = properties.format().maxValueLength();
+        this.renderer = renderer;
     }
 
     @Transactional
-    public int ingest(List<QueryEvent> events) {
-        List<QueryLog> rows = new ArrayList<>(events.size());
-        for (QueryEvent event : events) {
-            if (event != null && event.sql() != null && !event.sql().isBlank()) {
+    public int ingest(List<RequestEvent> events) {
+        List<RequestLog> rows = new ArrayList<>(events.size());
+        for (RequestEvent event : events) {
+            if (event != null && event.queries() != null && !event.queries().isEmpty()) {
                 rows.add(toEntity(event));
             }
         }
@@ -52,63 +49,75 @@ public class IngestService {
         return rows.size();
     }
 
-    QueryLog toEntity(QueryEvent e) {
-        List<QueryEvent.Param> params = e.params() == null ? List.of() : e.params();
-        SqlFormatter.Result formatted = SqlFormatter.format(e.sql(), (index, name) ->
-                ParamLiterals.literal(index < params.size() ? params.get(index) : null, name, maskedNames,
-                        maxValueLength));
+    private RequestLog toEntity(RequestEvent e) {
+        List<StoredQuery> stored = new ArrayList<>();
+        Set<String> types = new LinkedHashSet<>();
+        Set<String> tables = new LinkedHashSet<>();
+        StringJoiner text = new StringJoiner(";\n\n");
+        long duration = 0;
+        boolean success = true;
+        String error = null;
+        for (RequestEvent.Query q : e.queries()) {
+            if (q == null || q.sql() == null) {
+                continue;
+            }
+            List<RequestEvent.Param> params = q.params() == null ? List.of() : q.params();
+            SqlFormatter.Result formatted = renderer.format(q.sql(), params);
+            stored.add(new StoredQuery(q.sql(), params(params, formatted.paramNames()), Math.max(0, q.durationMs()),
+                    q.success(), q.error()));
+            types.add(formatted.statementType());
+            tables.addAll(formatted.tables());
+            text.add(formatted.pretty());
+            duration += Math.max(0, q.durationMs());
+            if (!q.success() && success) {
+                success = false;
+                error = q.error();
+            }
+        }
 
-        QueryLog log = new QueryLog();
+        RequestLog log = new RequestLog();
         log.setOccurredAt(e.occurredAt() != null ? e.occurredAt() : Instant.now(clock));
-        log.setService(cut(blankToNull(e.service()) != null ? e.service() : "unknown", 64));
-        log.setSource(cut(e.source() != null ? e.source().toUpperCase(Locale.ROOT) : "REQUEST", 16));
+        log.setService(cut(e.service() == null || e.service().isBlank() ? "unknown" : e.service(), 64));
         log.setHttpMethod(cut(e.httpMethod(), 10));
         log.setPath(cut(e.path(), 500));
         log.setPathPattern(cut(e.pathPattern(), 300));
-        String apiName = blankToNull(e.apiName()) != null ? e.apiName()
-                : ApiNames.of(e.httpMethod(), e.pathPattern(), e.path());
-        log.setApiName(cut(apiName, 200));
+        log.setApiName(cut(ApiNames.of(e.httpMethod(), e.pathPattern(), e.path()), 200));
         log.setHttpStatus(e.httpStatus());
         log.setRequestId(cut(e.requestId(), 64));
         log.setUsername(cut(e.username(), 100));
-        log.setThread(cut(e.thread(), 100));
-        log.setStatementType(formatted.statementType());
-        log.setTables(formatted.tables().isEmpty() ? null : cut("," + String.join(",", formatted.tables()) + ",", 500));
-        log.setDurationMs(Math.max(0, e.durationMs()));
-        log.setSuccess(e.success());
-        log.setError(cut(e.error(), 1000));
-        log.setParamCount(params.size());
-        log.setRawSql(e.sql());
-        log.setPrettySql(formatted.pretty());
-        log.setParamsJson(paramsJson(params, formatted.paramNames()));
+        log.setQueryCount(stored.size() + Math.max(0, e.omitted()));
+        log.setStatementTypes(joined(types, 100));
+        log.setTables(joined(tables, 2000));
+        log.setDurationMs(duration);
+        log.setSuccess(success);
+        log.setError(cut(error, 1000));
+        log.setSqlText(cut(text.toString(), MAX_TEXT));
+        log.setQueriesJson(json(stored));
         return log;
     }
 
-    private String paramsJson(List<QueryEvent.Param> params, List<String> names) {
-        if (params.isEmpty()) {
-            return null;
-        }
-        List<Map<String, Object>> out = new ArrayList<>();
+    private List<StoredQuery.Param> params(List<RequestEvent.Param> params, List<String> names) {
+        List<StoredQuery.Param> out = new ArrayList<>();
         for (int i = 0; i < params.size(); i++) {
-            QueryEvent.Param p = params.get(i);
+            RequestEvent.Param p = params.get(i);
             String name = i < names.size() ? names.get(i) : "param" + (i + 1);
-            Map<String, Object> row = new LinkedHashMap<>();
-            row.put("index", i + 1);
-            row.put("name", name);
-            row.put("type", p == null ? null : p.type());
-            row.put("value", p == null ? null
-                    : ParamLiterals.masked(name, maskedNames) ? ParamLiterals.MASK : p.value());
-            out.add(row);
+            String value = p == null ? null : renderer.masked(name) ? ParamLiterals.MASK : p.value();
+            out.add(new StoredQuery.Param(i + 1, name, p == null ? null : p.type(), value));
         }
+        return out;
+    }
+
+    private String json(List<StoredQuery> queries) {
         try {
-            return objectMapper.writeValueAsString(out);
+            return objectMapper.writeValueAsString(queries);
         } catch (JsonProcessingException ex) {
-            return null;
+            return "[]";
         }
     }
 
-    private static String blankToNull(String s) {
-        return s == null || s.isBlank() ? null : s;
+    /** ",a,b," or null when empty. */
+    private static String joined(Set<String> values, int max) {
+        return values.isEmpty() ? null : cut("," + String.join(",", values) + ",", max);
     }
 
     private static String cut(String s, int max) {

@@ -16,7 +16,7 @@ final class ParamLiterals {
         return name != null && maskedNames.contains(name.toLowerCase(Locale.ROOT));
     }
 
-    static String literal(QueryEvent.Param param, String name, Set<String> maskedNames, int maxLength) {
+    static String literal(RequestEvent.Param param, String name, Set<String> maskedNames, int maxLength) {
         if (masked(name, maskedNames)) {
             return "'" + MASK + "'";
         }

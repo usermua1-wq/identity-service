@@ -4,15 +4,18 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The queries of the HTTP request running on this thread. {@link QueryLogFilter} opens it, the capture listener
- * adds to it, and the filter sends them all once the status and the matched pattern are known.
+ * The queries of the HTTP request running on this thread. {@link QueryLogFilter} opens it,
+ * {@link QueryLogUserInterceptor} starts the recording when the controller is about to run, the capture listener
+ * adds to it, and the filter sends it all as one record once the status is known.
  */
 final class QueryLogContext {
     private static final ThreadLocal<QueryLogContext> CURRENT = new ThreadLocal<>();
 
-    final List<QueryEvent> events = new ArrayList<>();
+    final List<RequestEvent.Query> queries = new ArrayList<>();
+    /** False until the controller runs: token checks and account loading are not part of the user's action. */
+    boolean recording;
     String username;
-    int dropped;
+    int omitted;
 
     private QueryLogContext() {
     }

@@ -51,6 +51,8 @@ app:
     trusted-proxies: 0       # set to the number of reverse proxies (nginx...) in front of the gateway
     blocked-paths:           # never routed (404, code 2004): service-to-service endpoints
       - /api/v1/*/internal/**
+    unlogged-paths:          # reading the query log must not add to it: their token check is not logged
+      - /api/v1/log/**
     public-paths:            # no token needed (identity service's own public POSTs)
       - /api/v1/identity/auth/login
       - /api/v1/identity/auth/verify

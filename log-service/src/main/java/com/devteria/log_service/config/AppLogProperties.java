@@ -28,12 +28,15 @@ public record AppLogProperties(
         }
         ingestMaxBatch = ingestMaxBatch <= 0 ? 1000 : ingestMaxBatch;
         identityTimeout = identityTimeout == null ? Duration.ofSeconds(5) : identityTimeout;
-        retention = retention == null ? new Retention(7, null) : retention;
+        retention = retention == null ? new Retention(3, null) : retention;
         format = format == null ? new Format(300, List.of()) : format;
     }
 
     /** Queries older than {@code days} are deleted by the job at {@code cron}. */
     public record Retention(int days, String cron) {
+        public Retention {
+            days = days <= 0 ? 3 : days; // a missing value must not mean "delete everything"
+        }
     }
 
     /**

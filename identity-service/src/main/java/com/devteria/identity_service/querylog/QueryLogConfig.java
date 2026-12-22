@@ -24,7 +24,7 @@ import net.ttddyy.dsproxy.support.ProxyDataSource;
 import net.ttddyy.dsproxy.support.ProxyDataSourceBuilder;
 
 /**
- * Sends every SQL statement this service runs to the log service (log-service/, see its TECHNICAL.md). Only
+ * Sends the SQL of each user action (one record per API call) to the log service (log-service/, see its TECHNICAL.md). Only
  * active with {@code app.query-log.enabled: true}; the test configuration turns it off.
  */
 @Configuration
@@ -54,8 +54,8 @@ public class QueryLogConfig implements WebMvcConfigurer {
     }
 
     @Bean
-    QueryCaptureListener queryCaptureListener(AppQueryLogProperties properties, QueryLogBuffer buffer, Clock clock) {
-        return new QueryCaptureListener(properties, buffer, clock);
+    QueryCaptureListener queryCaptureListener(AppQueryLogProperties properties) {
+        return new QueryCaptureListener(properties);
     }
 
     @Bean
@@ -70,10 +70,12 @@ public class QueryLogConfig implements WebMvcConfigurer {
         return new QueryLogShipper(buffer, properties, sink, clock);
     }
 
-    /** Before Spring Security (order -100), so token checks and account loading are part of the request. */
+    /** Outermost, so the status is final when the record is sent. */
     @Bean
-    FilterRegistrationBean<QueryLogFilter> queryLogFilter(QueryLogBuffer buffer) {
-        FilterRegistrationBean<QueryLogFilter> registration = new FilterRegistrationBean<>(new QueryLogFilter(buffer));
+    FilterRegistrationBean<QueryLogFilter> queryLogFilter(QueryLogBuffer buffer, AppQueryLogProperties properties,
+            Clock clock) {
+        FilterRegistrationBean<QueryLogFilter> registration = new FilterRegistrationBean<>(
+                new QueryLogFilter(buffer, properties, clock));
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 10);
         return registration;
     }

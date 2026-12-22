@@ -36,6 +36,7 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
     private static final String BEARER = "Bearer ";
 
     private final List<PathPattern> publicPaths;
+    private final List<PathPattern> unloggedPaths;
     private final AppGatewayProperties properties;
     private final WebClient webClient;
     private final ApiErrors apiErrors;
@@ -46,6 +47,7 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
         this.apiErrors = apiErrors;
         PathPatternParser parser = PathPatternParser.defaultInstance;
         this.publicPaths = properties.publicPaths().stream().map(parser::parse).toList();
+        this.unloggedPaths = properties.unloggedPaths().stream().map(parser::parse).toList();
     }
 
     @Override
@@ -66,15 +68,22 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
             return apiErrors.write(exchange, GatewayError.UNAUTHENTICATED);
         }
         String token = header.substring(BEARER.length()).trim();
-        return verify(token).flatMap(valid -> valid
+        boolean unlogged = unloggedPaths.stream()
+                .anyMatch(p -> p.matches(request.getPath().pathWithinApplication()));
+        return verify(token, unlogged).flatMap(valid -> valid
                 ? chain.filter(exchange)
                 : apiErrors.write(exchange, GatewayError.UNAUTHENTICATED));
     }
 
     /** Asks the identity service; any non-2xx answer counts as "can't tell", which surfaces as 503. */
-    private Mono<Boolean> verify(String token) {
+    private Mono<Boolean> verify(String token, boolean unlogged) {
         return webClient.post()
                 .uri(properties.verifyUri())
+                .headers(h -> {
+                    if (unlogged) {
+                        h.set(RequestIdFilter.QUERY_LOG, "off");
+                    }
+                })
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(Map.of("token", token))
                 .retrieve()

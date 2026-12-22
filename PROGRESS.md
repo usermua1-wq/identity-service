@@ -207,9 +207,14 @@ Người dùng yêu cầu: ghi lại mọi câu SQL khi hệ thống chạy, vi�
 - **Tên tham số** = tên cột suy ra từ SQL (cột được so sánh, được INSERT hay SET; `limit`/`offset`; không suy ra được thì `param1`…), vì Hibernate không giữ tên tham số JPQL khi xuống JDBC.
 - **SQL đẹp** thay `?` bằng giá trị thật (dạng literal MySQL, dán vào Workbench chạy được) và ghi `--[tên]` cuối dòng; vẫn lưu SQL gốc có `?` và bảng tham số.
 - **Bảo mật:** chỉ ADMIN xem (log-service hỏi identity `/me`); tham số `password_hash`, `password`, `secret` lưu thành `***`; gateway chặn `/api/v1/*/internal/**` (404) nên không gửi log giả từ ngoài vào được; key ghi `LOG_INGEST_KEY` phải đổi khi triển khai.
-- **Lưu 7 ngày** (`app.retention.days`), xóa lúc 3h30 mỗi đêm. Mỗi request kèm thêm câu `auth.verify` do gateway gọi, nên dữ liệu tăng khá nhanh.
+- **Lưu 3 ngày** (`app.retention.days`), job chạy mỗi giờ một lần, xóa các câu cũ hơn 3 ngày (người dùng chốt ngày 2026-12-22; trước đó là 7 ngày, xóa lúc 3h30). Mỗi request kèm thêm câu `auth.verify` do gateway gọi, nên dữ liệu tăng khá nhanh.
 - **Màn hình:** Hệ thống → **Nhật ký truy vấn** (`/admin/query-logs`). Bấm tên API, người dùng, bảng hoặc request ID trong kết quả để lọc theo giá trị đó; mở một dòng để xem SQL đẹp, chép SQL, xem SQL gốc và bảng tham số.
 - **Đã chạy thử thật (2026-12-21)** với MySQL: đăng nhập, `/me`, danh sách lớp, tìm học sinh, nhật ký hệ thống, đều được ghi với đúng tên API, người dùng, request ID; câu UPDATE khi đăng nhập che `password_hash`; tìm qua gateway mới hoạt động, `/internal/**` bị chặn 404.
+- **Chỉnh theo góp ý của người dùng (2026-12-22):**
+  - Log không ghi các câu do chính việc xem log sinh ra (gateway kiểm tra token và log-service hỏi `/me`): header nội bộ `X-Query-Log: off`.
+  - SQL hiển thị dùng tên bảng thật thay cho alias `u1_0` của Hibernate; vẫn xem được câu Hibernate gửi đi. Tôi hiểu "query gốc" theo nghĩa này; chưa làm việc hiện câu JPQL viết trong code.
+  - Sửa cột API bị bóp hẹp ở màn Nhật ký truy vấn.
+- **Gom log theo thao tác (người dùng yêu cầu ngày 2026-12-22):** mỗi "session" là một bản ghi, và chỉ lưu câu SQL của thao tác người dùng (tìm kiếm, xem, lưu…). Tôi hiểu "session" là **một lần gọi API**, không phải một phiên đăng nhập. Không còn ghi job, câu lúc khởi động, câu kiểm tra token và lời gọi giao diện tự chạy (`app.query-log.ignored-apis`). Bảng mới `request_logs`; bảng cũ `query_logs` đã xóa ngày 2026-12-22 theo yêu cầu của người dùng. Thay cho các mô tả "ghi mọi câu", tên `job.…`/`startup.…` ở trên.
 
 ## Giai đoạn 2: đã làm gì
 

@@ -16,7 +16,7 @@ app:
   ingest-max-batch: 1000
   identity-me-uri: http://localhost:1/identity/me
   retention:
-    days: 7
+    days: 3
     cron: "-"
   format:
     max-value-length: 40

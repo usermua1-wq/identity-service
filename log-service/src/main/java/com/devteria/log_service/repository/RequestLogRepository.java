@@ -9,22 +9,22 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import com.devteria.log_service.entity.QueryLog;
+import com.devteria.log_service.entity.RequestLog;
 
-public interface QueryLogRepository extends JpaRepository<QueryLog, Long>, JpaSpecificationExecutor<QueryLog> {
+public interface RequestLogRepository extends JpaRepository<RequestLog, Long>, JpaSpecificationExecutor<RequestLog> {
 
     @Modifying
-    @Query("delete from QueryLog q where q.occurredAt < :cutoff")
+    @Query("delete from RequestLog r where r.occurredAt < :cutoff")
     int deleteOlderThan(@Param("cutoff") Instant cutoff);
 
-    @Query("select distinct q.service from QueryLog q order by q.service")
+    @Query("select distinct r.service from RequestLog r order by r.service")
     List<String> services();
 
     /** [service, apiName, httpMethod, pathPattern] of every API seen. */
-    @Query("select distinct q.service, q.apiName, q.httpMethod, q.pathPattern from QueryLog q "
-            + "where q.apiName is not null order by q.apiName")
+    @Query("select distinct r.service, r.apiName, r.httpMethod, r.pathPattern from RequestLog r "
+            + "where r.apiName is not null order by r.apiName")
     List<Object[]> apis();
 
-    @Query("select distinct q.tables from QueryLog q where q.tables is not null")
+    @Query("select distinct r.tables from RequestLog r where r.tables is not null")
     List<String> tableLists();
 }

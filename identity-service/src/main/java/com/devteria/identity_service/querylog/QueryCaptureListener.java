@@ -1,7 +1,6 @@
 package com.devteria.identity_service.querylog;
 
 import java.lang.reflect.Method;
-import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -21,19 +20,15 @@ import net.ttddyy.dsproxy.listener.QueryExecutionListener;
 import net.ttddyy.dsproxy.proxy.ParameterSetOperation;
 
 /**
- * Called by datasource-proxy after every statement. Inside an HTTP request the query waits in the request's
- * {@link QueryLogContext}; outside one (scheduled jobs, startup, @Async work) it goes to the buffer at once, named
- * after the application method that ran it ({@link BackgroundNames}). A batch gives one event per set of values.
+ * Called by datasource-proxy after every statement. While a controller handles an HTTP request the query joins the
+ * request's {@link QueryLogContext}; anything else (jobs, startup, @Async work, token checks) is not a user's action
+ * and is ignored. A batch gives one query per set of values.
  */
 public class QueryCaptureListener implements QueryExecutionListener {
     private final AppQueryLogProperties properties;
-    private final QueryLogBuffer buffer;
-    private final Clock clock;
 
-    public QueryCaptureListener(AppQueryLogProperties properties, QueryLogBuffer buffer, Clock clock) {
+    public QueryCaptureListener(AppQueryLogProperties properties) {
         this.properties = properties;
-        this.buffer = buffer;
-        this.clock = clock;
     }
 
     @Override
@@ -51,36 +46,32 @@ public class QueryCaptureListener implements QueryExecutionListener {
     }
 
     private void capture(ExecutionInfo exec, List<QueryInfo> queries) {
-        Instant now = Instant.now(clock);
-        String error = exec.getThrowable() == null ? null : String.valueOf(exec.getThrowable().getMessage());
-        String thread = Thread.currentThread().getName();
         QueryLogContext context = QueryLogContext.current();
-        BackgroundNames.Origin origin = context == null ? BackgroundNames.origin(thread) : null;
-
+        if (context == null || !context.recording) {
+            return;
+        }
+        String error = exec.getThrowable() == null ? null : String.valueOf(exec.getThrowable().getMessage());
+        long elapsed = exec.getElapsedTime(); // of the whole call: counted once, on its first query
         for (QueryInfo query : queries) {
             List<List<ParameterSetOperation>> sets = query.getParametersList();
             if (sets == null || sets.isEmpty()) {
                 sets = List.of(List.of());
             }
             for (List<ParameterSetOperation> set : sets) {
-                QueryEvent event = new QueryEvent(properties.serviceName(), now, exec.getElapsedTime(),
-                        exec.isSuccess(), error, query.getQuery(), params(set),
-                        origin == null ? "REQUEST" : origin.source(), origin == null ? null : origin.apiName(),
-                        null, null, null, null, null, null, thread);
-                if (context == null) {
-                    buffer.offer(event);
-                } else if (context.events.size() < properties.maxQueriesPerRequest()) {
-                    context.events.add(event);
+                if (context.queries.size() < properties.maxQueriesPerRequest()) {
+                    context.queries.add(new RequestEvent.Query(query.getQuery(), params(set), elapsed,
+                            exec.isSuccess(), error));
+                    elapsed = 0;
                 } else {
-                    context.dropped++;
+                    context.omitted++;
                 }
             }
         }
     }
 
     /** The values set with setXxx(index, value), in index order. setNull gives null. */
-    List<QueryEvent.Param> params(List<ParameterSetOperation> operations) {
-        Map<Integer, QueryEvent.Param> byIndex = new TreeMap<>();
+    List<RequestEvent.Param> params(List<ParameterSetOperation> operations) {
+        Map<Integer, RequestEvent.Param> byIndex = new TreeMap<>();
         for (ParameterSetOperation op : operations) {
             Method method = op.getMethod();
             Object[] args = op.getArgs();
@@ -94,9 +85,9 @@ public class QueryCaptureListener implements QueryExecutionListener {
         return new ArrayList<>(byIndex.values());
     }
 
-    QueryEvent.Param toParam(Object value) {
+    RequestEvent.Param toParam(Object value) {
         if (value == null) {
-            return new QueryEvent.Param("null", null);
+            return new RequestEvent.Param("null", null);
         }
         String type;
         String text;
@@ -135,6 +126,6 @@ public class QueryCaptureListener implements QueryExecutionListener {
         if (text.length() > properties.maxParamLength()) {
             text = text.substring(0, properties.maxParamLength());
         }
-        return new QueryEvent.Param(type, text);
+        return new RequestEvent.Param(type, text);
     }
 }

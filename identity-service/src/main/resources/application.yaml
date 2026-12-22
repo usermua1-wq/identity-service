@@ -83,12 +83,21 @@ app:
   demo-data:
     enabled: false            # tắt từ 2026-12-18 (dữ liệu làm lại từ đầu). Bật true để lúc khởi động tự thêm dữ liệu mẫu còn thiếu; seeder tạo lớp kiểu cũ, không có đăng ký giờ dạy
   query-log:
-    enabled: true                 # gửi mọi câu SQL sang log-service (log-service/TECHNICAL.md); tắt: false
+    enabled: true                 # gửi SQL của các thao tác người dùng sang log-service, mỗi lần gọi API là một bản ghi (log-service/TECHNICAL.md); tắt: false
     service-name: identity-service
     endpoint: ${LOG_SERVICE_URL:http://localhost:8090}/log/internal/queries
     ingest-key: ${LOG_INGEST_KEY:dev-log-ingest-key}   # phải trùng app.ingest-key của log-service
-    queue-capacity: 20000         # số câu chờ gửi tối đa; đầy thì bỏ câu mới (không làm chậm ứng dụng)
-    batch-size: 500
+    queue-capacity: 2000          # số bản ghi chờ gửi tối đa; đầy thì bỏ bản ghi mới (không làm chậm ứng dụng)
+    batch-size: 50
     flush-interval: 1s
     max-param-length: 2000        # giá trị tham số dài hơn bị cắt
-    max-queries-per-request: 2000
+    max-queries-per-request: 500  # số câu tối đa giữ lại cho một bản ghi; phần dư chỉ đếm
+    ignored-apis:                 # lời gọi giao diện hoặc gateway tự chạy, không phải thao tác người dùng: không ghi
+      - POST /auth/verify
+      - POST /auth/refresh
+      - GET /me
+      - GET /me/notifications/unread-count
+      - GET /me/conversations
+      - GET /me/conversations/unread-count
+      - GET /me/conversations/{id}/messages
+      - GET /admin/audit-logs/tables

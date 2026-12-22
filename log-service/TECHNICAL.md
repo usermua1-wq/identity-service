@@ -1,27 +1,23 @@
 # log-service: tài liệu kỹ thuật
 
-Ghi lại **mọi câu SQL** các service chạy, viết lại cho dễ đọc (có giá trị tham số thật và tên tham số bên cạnh), và cho Admin tìm kiếm theo module, API và chi tiết của câu lệnh.
+Ghi lại **các câu SQL của từng thao tác người dùng** (tìm kiếm, xem, lưu…), **mỗi lần gọi API là một bản ghi** chứa mọi câu SQL nó đã chạy, viết lại cho dễ đọc (có giá trị tham số thật và tên tham số bên cạnh), và cho Admin tìm kiếm theo module, API và chi tiết của câu lệnh.
 
 - Mã nguồn: `log-service/` (Maven project riêng, Java 21, Spring Boot 3.3.5, package `com.devteria.log_service`).
 - Cổng **8090**, context path `/log`. Client đi qua gateway: `http://<gateway>:8888/api/v1/log/**`.
-- CSDL: MySQL `log_service` (tự tạo khi chạy lần đầu, `createDatabaseIfNotExist=true`), bảng `query_logs`.
+- CSDL: MySQL `log_service` (tự tạo khi chạy lần đầu, `createDatabaseIfNotExist=true`), bảng `request_logs`.
 - Màn hình: Admin → Hệ thống → **Nhật ký truy vấn** (`/admin/query-logs`, `frontend/src/pages/admin/QueryLogsPage.tsx`).
 
 ## 1. Kiến trúc và luồng ghi
 
 ```
-identity-service                                         log-service (8090)
-┌──────────────────────────────────────────┐            ┌──────────────────────────────┐
-│ Hibernate → DataSource (datasource-proxy)│            │ POST /log/internal/queries   │
-│        │ afterQuery                      │            │   X-Ingest-Key               │
-│        ▼                                 │  HTTP JSON │   ▼                          │
-│ QueryCaptureListener ──┐                 │  lô ≤ 500  │ IngestService                │
-│   trong request:       │ ngoài request:  │ ─────────► │   SqlFormatter (+ParamNamer) │
-│   QueryLogContext      │ BackgroundNames │  mỗi 1 s   │   ApiNames                   │
-│   (QueryLogFilter gắn  ▼                 │            │   ▼                          │
-│   path/status/user)  QueryLogBuffer ──► QueryLogShipper│ query_logs (MySQL)           │
-└──────────────────────────────────────────┘            └──────────────────────────────┘
-                                                                     ▲
+identity-service                                          log-service (8090)
+  Hibernate → DataSource (datasource-proxy)                 POST /log/internal/queries (X-Ingest-Key)
+      │ afterQuery                                              ▼
+      ▼                                                      IngestService → QueryRenderer, SqlFormatter, ApiNames
+  QueryCaptureListener → QueryLogContext (của request)          ▼
+      │ hết request: QueryLogFilter gom thành 1 RequestEvent  request_logs (MySQL)
+      ▼                                                         ▲
+  QueryLogBuffer → QueryLogShipper ── HTTP JSON, mỗi 1 s ──►    │
 frontend ──► api-gateway /api/v1/log/** ──► GET /log/queries, /log/queries/{id}, /log/facets
                                           (AdminOnlyInterceptor hỏi identity GET /identity/me)
 ```
@@ -30,32 +26,39 @@ frontend ──► api-gateway /api/v1/log/** ──► GET /log/queries, /log/q
 
 Chỉ bật khi `app.query-log.enabled: true` (`QueryLogConfig` có `@ConditionalOnProperty`). Trong test thì tắt.
 
+**Chỉ ghi thao tác của người dùng.** Không ghi:
+- câu chạy ngoài request: job, khởi động, việc chạy nền;
+- câu chạy trước controller (kiểm tra token, nạp tài khoản);
+- lời gọi do giao diện hoặc gateway tự chạy, liệt kê ở `app.query-log.ignored-apis` (`METHOD /mẫu/đường/dẫn`): `/auth/verify`, `/me`, đếm thông báo chưa đọc, tải lại tin nhắn…;
+- request không chạy câu SQL nào.
+
 | Lớp | Việc |
 | --- | --- |
 | `QueryLogConfig` | Một `BeanPostProcessor` (static) bọc mọi `DataSource` bằng `ProxyDataSourceBuilder` (thư viện `net.ttddyy:datasource-proxy`). Listener được lấy lười (lazy) khi có câu đầu tiên, nên việc bọc không kéo theo bean khác quá sớm. Lớp này cũng đăng ký filter, interceptor và shipper. |
-| `QueryCaptureListener` | Chạy sau mỗi câu lệnh JDBC. Lấy SQL (có dấu `?`), thời gian chạy, thành công hay lỗi, và các giá trị tham số. Giá trị chỉ lấy từ các thao tác `setXxx(index, value)`, sắp theo index; `setNull` cho ra `null`. Câu batch cho ra một sự kiện cho mỗi bộ giá trị. Giá trị dài hơn `max-param-length` bị cắt. Nếu bản thân việc ghi lỗi thì lỗi bị nuốt, không bao giờ làm hỏng câu lệnh gốc. |
-| `QueryLogFilter` | Filter Servlet, order `HIGHEST_PRECEDENCE + 10`, tức chạy **trước** Spring Security (-100), nên các câu kiểm tra token và nạp tài khoản cũng được tính vào request. Filter mở `QueryLogContext` (ThreadLocal) và gom các câu của request. Khi request kết thúc, filter gắn vào từng câu: method, path (bỏ context path), **pattern** đã khớp (`HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE`, ví dụ `/admin/classes/{classId}`), status, `X-Request-Id` của gateway và username. Mỗi request giữ tối đa `max-queries-per-request` câu. |
-| `QueryLogUserInterceptor` | Ghi lại username trong `preHandle`, lúc SecurityContext còn tồn tại (đến cuối filter thì context đã bị xóa). |
-| `BackgroundNames` | Đặt tên cho câu chạy ngoài request: lấy frame ngoài cùng của ứng dụng trên stack (`StackWalker`), bỏ qua proxy `$$`, package `querylog` và `*Application.main`. Thread `scheduling-*` cho ra `job.<lớp>.<hàm>`, thread `main` cho ra `startup.<lớp>.<hàm>`, còn lại là `background.<lớp>.<hàm>`. Không có frame nào của ứng dụng (ví dụ Hibernate tự cập nhật schema) thì phần cuối là `.other`. Ví dụ: `job.sessionJobs.generate`, `startup.applicationInitConfig.applicationRunner`. |
-| `QueryLogBuffer` | `ArrayBlockingQueue` dung lượng `queue-capacity`. **Không bao giờ chặn**: hàng đầy thì bỏ câu mới và đếm số câu bị bỏ. |
-| `QueryLogShipper` | Thread daemon riêng tên `query-log-shipper`, không dùng scheduler của ứng dụng nên không làm trễ các job. Mỗi `flush-interval` gửi các lô tối đa `batch-size` câu bằng `POST` kèm `X-Ingest-Key`. Nếu log-service không trả lời thì bỏ lô đó và ghi cảnh báo tối đa mỗi phút một lần. Khi tắt ứng dụng, gửi nốt những gì còn lại. |
+| `QueryCaptureListener` | Chạy sau mỗi câu lệnh JDBC, chỉ ghi khi request đang ở controller. Lấy SQL (có dấu `?`), thời gian chạy, thành công hay lỗi, và giá trị tham số từ các thao tác `setXxx(index, value)`; `setNull` cho ra `null`. Câu batch cho ra một câu cho mỗi bộ giá trị (thời gian tính ở câu đầu). Giá trị dài hơn `max-param-length` bị cắt. Lỗi của việc ghi bị nuốt, không bao giờ làm hỏng câu lệnh gốc. |
+| `QueryLogFilter` | Filter Servlet ngoài cùng. Mở `QueryLogContext` (ThreadLocal); khi request kết thúc thì gom thành một `RequestEvent` kèm method, path, **pattern** đã khớp, status, `X-Request-Id` và username. Giữ tối đa `max-queries-per-request` câu, phần dư chỉ đếm (`omitted`). |
+| `QueryLogUserInterceptor` | `preHandle`: bắt đầu ghi (controller sắp chạy) và lấy username. |
+| `QueryLogBuffer` | `ArrayBlockingQueue` dung lượng `queue-capacity`. **Không bao giờ chặn**: hàng đầy thì bỏ bản ghi mới và đếm số bị bỏ. |
+| `QueryLogShipper` | Thread daemon riêng tên `query-log-shipper`, không dùng scheduler của ứng dụng nên không làm trễ các job. Mỗi `flush-interval` gửi các lô tối đa `batch-size` bản ghi bằng `POST` kèm `X-Ingest-Key`. Nếu log-service không trả lời thì bỏ lô đó và ghi cảnh báo tối đa mỗi phút một lần. Khi tắt ứng dụng, gửi nốt những gì còn lại. |
 
 Vì sao chọn datasource-proxy: thư viện này bọc ở tầng JDBC, nên bắt được mọi câu, gồm cả câu của Hibernate, Spring Data, `JdbcTemplate`, câu batch và DDL. Nó lấy được giá trị thật của từng tham số, đo được thời gian chạy và không phải sửa code nghiệp vụ. `show-sql` của Hibernate thì chỉ in ra câu có dấu `?`, không có giá trị, và không gắn được với request.
 
 Không có vòng lặp: log-service không tự ghi câu SQL của chính nó (nó không bọc DataSource, `show-sql: false`), và việc gửi lô của shipper là gọi HTTP, không phải SQL.
 
+**Xem log không sinh ra log.** Mỗi lần mở màn Nhật ký truy vấn, gateway gọi `/auth/verify` và `AdminOnlyInterceptor` gọi `/me`, đều chạy SQL trong identity-service. Hai lời gọi này mang header `X-Query-Log: off`, và `QueryLogFilter` bỏ mọi câu của request có header đó. Gateway chỉ gắn header cho các đường dẫn trong `app.gateway.unlogged-paths` (mặc định `/api/v1/log/**`) và luôn xóa header này khỏi request của client, nên người dùng không tự tắt được việc ghi log.
+
 ### 1.2 Phía log-service
 
 | Package | Lớp |
 | --- | --- |
-| `ingest` | `IngestController` (`POST /internal/queries`), `IngestService` (định dạng rồi lưu), `ParamLiterals` (viết giá trị thành literal MySQL, che giá trị nhạy cảm), `QueryEvent` (định dạng gửi lên), `RetentionJob` (xóa log cũ) |
-| `sql` | `SqlTokenizer`, `SqlKeywords`, `ParamNamer`, `SqlFormatter` |
+| `ingest` | `IngestController` (`POST /internal/queries`), `IngestService` (định dạng rồi lưu), `ParamLiterals` (viết giá trị thành literal MySQL, che giá trị nhạy cảm), `QueryRenderer` (định dạng SQL kèm giá trị), `RequestEvent` (dữ liệu gửi lên), `StoredQuery` (dạng lưu trong JSON), `RetentionJob` (xóa log cũ) |
+| `sql` | `SqlTokenizer`, `SqlAliases` (thay alias của Hibernate bằng tên bảng), `SqlKeywords`, `ParamNamer`, `SqlFormatter` |
 | `naming` | `ApiNames` (quy ước đặt tên API) |
 | `search` | `QueryLogController`, `QueryLogSearchService`, `QueryLogSpecs` (JPA Specification), `QueryLogFilter`, `QueryLogDTOs` |
 | `security` | `AdminOnlyInterceptor` |
-| `entity`, `repository`, `config`, `error`, `dto` | `QueryLog`, `QueryLogRepository`, `AppLogProperties`, `AppConfig`, `WebConfig`, `ErrorCode`, `GlobalExceptionHandler`, `ApiResponse`, `PageDTO` |
+| `entity`, `repository`, `config`, `error`, `dto` | `RequestLog`, `RequestLogRepository`, `AppLogProperties`, `AppConfig`, `WebConfig`, `ErrorCode`, `GlobalExceptionHandler`, `ApiResponse`, `PageDTO` |
 
-**SQL được định dạng một lần, lúc ghi.** Bảng lưu cả `raw_sql` (có `?`), `pretty_sql` và `params_json`, nên màn hình đọc ra ngay mà không phải định dạng lại.
+**Lưu gọn:** `queries_json` giữ SQL có `?` và tham số của từng câu; SQL đẹp được dựng lại khi mở chi tiết. `sql_text` là SQL đẹp của mọi câu, chỉ để tìm kiếm.
 
 ## 2. Quy ước đặt tên API (dùng cho tìm kiếm)
 
@@ -101,7 +104,6 @@ Ví dụ:
 | `POST /admin/invoices/issue-all` | `admin.invoices.issueAll` |
 | `GET /me/notifications/unread-count` | `me.notifications.unreadCount.get` |
 | `POST /auth/login` | `auth.login` |
-| (job) `SessionJobs.generate` | `job.sessionJobs.generate` |
 
 Quy tắc này đã chạy thử trên toàn bộ **183 endpoint** của identity-service và không có hai endpoint nào trùng tên.
 
@@ -120,7 +122,7 @@ Quy tắc này đã chạy thử trên toàn bộ **183 endpoint** của identit
 `SqlFormatter.format(sql, renderer)` thực hiện:
 
 1. **Tách token** (`SqlTokenizer`): từ, chuỗi `'...'` (hiểu cả `''` và `\'`), tên trong nháy `"..."` hoặc `` `...` ``, số, `?`, ngoặc, dấu phẩy và toán tử. Comment bị bỏ. Dấu `?` nằm trong chuỗi không bị coi là tham số.
-2. **Đặt tên tham số** (`ParamNamer`, xem mục 4).
+2. **Thay alias của Hibernate** (`SqlAliases`): `u1_0` thành tên bảng thật. Câu chỉ có một bảng thì bỏ luôn tiền tố (`SELECT id FROM users`); nhiều bảng thì ghi `classes.id`; bảng lặp lại thì từ lần thứ hai có alias `users_2`. Alias do người viết đặt và alias của bảng dẫn xuất được giữ nguyên. SQL gốc được lưu vẫn là câu Hibernate thực sự gửi đi. Sau đó **đặt tên tham số** (`ParamNamer`, xem mục 4).
 3. **Dàn dòng**:
    - Từ khóa viết HOA; tên bảng, cột và alias giữ nguyên.
    - Mỗi mệnh đề bắt đầu một dòng: `SELECT`, `FROM`, `WHERE`, `JOIN …`, `GROUP BY`, `ORDER BY`, `HAVING`, `LIMIT`, `OFFSET`, `FETCH`, `INSERT INTO`, `VALUES`, `UPDATE`, `SET`, `DELETE FROM`, `UNION`, `FOR UPDATE`.
@@ -141,12 +143,12 @@ Ví dụ thật (identity-service, `GET /admin/students?q=an`):
 
 ```sql
 SELECT
-    COUNT(s1_0.id)
-FROM students s1_0
+    COUNT(id)
+FROM students
 WHERE (
-        LOWER(s1_0.full_name) LIKE '%an%' ESCAPE ''  --[full_name]
-        OR LOWER(s1_0.code) LIKE '%an%' ESCAPE ''  --[code]
-        OR s1_0.parent_phone LIKE '%an%' ESCAPE ''  --[parent_phone]
+        LOWER(full_name) LIKE '%an%' ESCAPE ''  --[full_name]
+        OR LOWER(code) LIKE '%an%' ESCAPE ''  --[code]
+        OR parent_phone LIKE '%an%' ESCAPE ''  --[parent_phone]
     )
 ```
 
@@ -184,22 +186,23 @@ Mọi câu trả lời có dạng `ApiResponse` (`code` 1000 khi thành công, b
 
 ### 5.1 Nội bộ (giữa các service), không đi qua gateway
 
-`POST /log/internal/queries`, header `X-Ingest-Key: <app.ingest-key>`, body là một mảng tối đa `ingest-max-batch` (1000) sự kiện:
+`POST /log/internal/queries`, header `X-Ingest-Key: <app.ingest-key>`, body là một mảng tối đa `ingest-max-batch` (1000) thao tác:
 
 ```json
 [{
-  "service": "identity-service", "occurredAt": "2026-12-21T10:22:07.070Z", "durationMs": 3,
-  "success": true, "error": null,
-  "sql": "select u1_0.id from users u1_0 where u1_0.username=?",
-  "params": [{ "type": "string", "value": "admin" }],
-  "source": "REQUEST", "apiName": null,
-  "httpMethod": "POST", "path": "/auth/login", "pathPattern": "/auth/login", "httpStatus": 200,
-  "requestId": "…", "username": null, "thread": "http-nio-8080-exec-3"
+  "service": "identity-service", "occurredAt": "2026-12-22T10:22:07.070Z",
+  "httpMethod": "GET", "path": "/admin/users", "pathPattern": "/admin/users", "httpStatus": 200,
+  "requestId": "…", "username": "admin", "omitted": 0,
+  "queries": [{
+    "sql": "select u1_0.id from users u1_0 where u1_0.username=?",
+    "params": [{ "type": "string", "value": "admin" }],
+    "durationMs": 3, "success": true, "error": null
+  }]
 }]
 ```
 
 - `type` là một trong: `string`, `number`, `boolean`, `null`, `date`, `time`, `timestamp`, `bytes` (hex), `object`.
-- `apiName` chỉ cần gửi khi `source` là JOB, STARTUP hoặc BACKGROUND. Với REQUEST, log-service tự đặt tên từ method và pattern.
+- Tên API do log-service tự đặt từ method và pattern. Thao tác không có câu SQL nào thì bị bỏ qua.
 - Trả về `{"result": {"accepted": n}}`.
 - Lỗi: 3001 (sai key), 3004 (quá nhiều câu trong một lô).
 - Key được so sánh trong thời gian hằng (`MessageDigest.isEqual`), để không lộ thông tin qua thời gian phản hồi.
@@ -210,9 +213,9 @@ Qua gateway: `/api/v1/log/...`.
 
 | Method | Path | Tên API | Mô tả |
 | --- | --- | --- | --- |
-| GET | `/log/queries` | `queries.list` | Danh sách, mới nhất trước, `PageDTO` (`items`, `page` tính từ 0, `size` từ 1 đến 200, mặc định 50, `totalElements`, `totalPages`). Mỗi dòng có `sqlPreview` (SQL gốc gọn trên một dòng). |
-| GET | `/log/queries/{id}` | `queries.get` | Chi tiết: `summary`, `thread`, `prettySql`, `rawSql`, `params` (`index`, `name`, `type`, `value`). |
-| GET | `/log/facets` | `facets.get` | Giá trị cho các ô lọc: `services`, `apis` (tên, service, method, pattern), `tables`, `statementTypes`, `sources`. |
+| GET | `/log/queries` | `queries.list` | Danh sách, mới nhất trước, `PageDTO` (`items`, `page` tính từ 0, `size` từ 1 đến 200, mặc định 50, `totalElements`, `totalPages`). Mỗi dòng là một thao tác: `queryCount`, `statementTypes`, `tables`, `durationMs` (tổng thời gian SQL). |
+| GET | `/log/queries/{id}` | `queries.get` | Chi tiết: `summary` và `queries` theo thứ tự chạy, mỗi câu có `prettySql`, `rawSql`, `params` (`index`, `name`, `type`, `value`), thời gian, lỗi. |
+| GET | `/log/facets` | `facets.get` | Giá trị cho các ô lọc: `services`, `apis` (tên, service, method, pattern), `tables`, `statementTypes`. |
 
 Bộ lọc của `/queries` (mọi bộ lọc có giá trị đều kết hợp bằng AND):
 
@@ -221,13 +224,14 @@ Bộ lọc của `/queries` (mọi bộ lọc có giá trị đều kết hợp 
 | `from`, `to` | ISO-8601 instant, `from ≤ occurredAt < to` |
 | `service` | module, khớp đúng (`identity-service`) |
 | `api` | tên API, khớp đúng **hoặc tiền tố theo từng phần** (mục 2.3) |
-| `httpMethod`, `statementType`, `source` | khớp đúng, không phân biệt hoa thường |
+| `httpMethod` | khớp đúng, không phân biệt hoa thường |
+| `statementType` | thao tác có ít nhất một câu loại này |
 | `path` | chứa trong path thật hoặc pattern |
-| `table` | câu lệnh có nhắc tới bảng này (cột `tables` lưu dạng `,users,classes,`) |
+| `table` | thao tác có câu lệnh nhắc tới bảng này (cột `tables` lưu dạng `,users,classes,`) |
 | `username`, `requestId` | khớp đúng |
-| `minDurationMs` | chạy lâu ít nhất bấy nhiêu ms |
-| `success` | `true` (thành công) / `false` (lỗi) |
-| `text` | chứa trong SQL gốc, không phân biệt hoa thường; `%` và `_` được hiểu đúng là ký tự |
+| `minDurationMs` | tổng thời gian SQL ít nhất bấy nhiêu ms |
+| `success` | `true` (mọi câu thành công) / `false` (có câu lỗi) |
+| `text` | chứa trong SQL đẹp (gồm cả giá trị tham số), không phân biệt hoa thường; `%` và `_` được hiểu đúng là ký tự |
 
 Lỗi:
 - 1007 (401): thiếu token, hoặc identity từ chối token.
@@ -241,7 +245,7 @@ Lỗi:
 - **Đọc**: `AdminOnlyInterceptor` áp cho mọi đường dẫn trừ `/internal/**`. Interceptor chuyển nguyên header `Authorization` của người gọi tới `GET /identity/me`, nên mọi kiểm tra của identity đều được áp dụng: chữ ký, hết hạn, đã logout, tài khoản bị khóa, bắt đổi mật khẩu. Sau đó chỉ cho qua khi `role == ADMIN`. log-service không giữ khóa ký JWT.
 - **Ghi**: dùng key chung `X-Ingest-Key` (biến môi trường `LOG_INGEST_KEY`, mặc định `dev-log-ingest-key`; trên server thật **phải đổi**). Phía identity đặt key này ở `app.query-log.ingest-key`.
 - **Gateway** không bao giờ chuyển tiếp `/api/v1/*/internal/**` (`app.gateway.blocked-paths`, `BlockedPathsFilter`, trả 404 mã 2004). Các service gọi nhau trực tiếp trong mạng nội bộ. Khi triển khai, **chỉ mở cổng gateway**, không mở cổng 8090.
-- **Giá trị nhạy cảm**: tham số có tên nằm trong `app.format.masked-params` (mặc định `password_hash`, `password`, `secret`) được thay bằng `***` **trước khi lưu**, cả trong `pretty_sql` lẫn `params_json`. Riêng `raw_sql` chỉ có dấu `?` nên không chứa giá trị.
+- **Giá trị nhạy cảm**: tham số có tên nằm trong `app.format.masked-params` (mặc định `password_hash`, `password`, `secret`) được thay bằng `***` **trước khi lưu**, cả trong `sql_text` lẫn `queries_json`. Riêng SQL gốc chỉ có dấu `?` nên không chứa giá trị.
 - Log có thể chứa dữ liệu cá nhân (tên, số điện thoại, …). Vì vậy chỉ ADMIN được đọc, và dữ liệu tự xóa sau `retention.days`.
 
 ## 7. Cấu hình
@@ -256,9 +260,9 @@ log-service (`log-service/src/main/resources/application.yaml`):
 | `app.ingest-max-batch` | 1000 | số câu tối đa trong một lần gửi |
 | `app.identity-me-uri` | `${IDENTITY_SERVICE_URL:http://localhost:8080}/identity/me` | dùng để kiểm tra ADMIN |
 | `app.identity-timeout` | 5s | |
-| `app.retention.days` | 7 | xóa câu cũ hơn số ngày này |
-| `app.retention.cron` | `0 30 3 * * *` | giờ chạy job xóa (`-` để tắt) |
-| `app.format.max-value-length` | 300 | cắt giá trị dài trong `pretty_sql` |
+| `app.retention.days` | 3 | xóa câu cũ hơn số ngày này, tính lùi từ thời điểm job chạy (giá trị ≤ 0 được hiểu là 3) |
+| `app.retention.cron` | `0 0 * * * *` | lịch chạy job xóa, mặc định mỗi giờ một lần (`-` để tắt) |
+| `app.format.max-value-length` | 300 | cắt giá trị dài trong SQL đẹp |
 | `app.format.masked-params` | `password_hash`, `password`, `secret` | tên tham số bị che |
 
 identity-service (`app.query-log.*`):
@@ -269,38 +273,39 @@ identity-service (`app.query-log.*`):
 | `service-name` | `identity-service` | tên module hiện ở màn hình |
 | `endpoint` | `${LOG_SERVICE_URL:http://localhost:8090}/log/internal/queries` | |
 | `ingest-key` | `${LOG_INGEST_KEY:dev-log-ingest-key}` | phải trùng với log-service |
-| `queue-capacity` | 20000 | hàng chờ; đầy thì bỏ câu mới |
-| `batch-size` | 500 | số câu mỗi lô |
+| `queue-capacity` | 2000 | số bản ghi chờ gửi; đầy thì bỏ bản ghi mới |
+| `batch-size` | 50 | số bản ghi mỗi lô |
 | `flush-interval` | 1s | khoảng thời gian giữa hai lần gửi |
 | `max-param-length` | 2000 | cắt giá trị tham số dài hơn |
-| `max-queries-per-request` | 2000 | số câu tối đa giữ lại cho một request |
+| `max-queries-per-request` | 500 | số câu tối đa giữ lại cho một bản ghi |
+| `ignored-apis` | xem `application.yaml` | lời gọi tự động, không ghi |
 
 Gateway: route `log-service` (`${LOG_SERVICE_URL:http://localhost:8090}`, `Path=/api/v1/log/**`, `StripPrefix=2`) và `app.gateway.blocked-paths`.
 
 ## 8. Lưu trữ
 
-Bảng `query_logs` có các index:
+Bảng `request_logs` có các index:
 - `occurred_at`;
 - (`service`, `api_name`);
 - `request_id`;
-- `username`;
-- `statement_type`.
+- `username`.
 
-Ba cột `raw_sql`, `pretty_sql` và `params_json` khai báo `length = 1_000_000` **không dùng `@Lob`**. Hibernate tạo chúng thành `mediumtext` trên MySQL và `varchar` trên H2. Cột kiểu CLOB thì không dùng được trong `lower(...) LIKE`, mà ô tìm "chứa trong SQL" cần điều này.
+Hai cột `sql_text` và `queries_json` khai báo `length = 1_000_000` **không dùng `@Lob`**. Hibernate tạo chúng thành `mediumtext` trên MySQL và `varchar` trên H2. Cột kiểu CLOB thì không dùng được trong `lower(...) LIKE`, mà ô tìm "chứa trong SQL" cần điều này.
 
-Lượng dữ liệu: mỗi request sinh khoảng 3–20 câu, và mỗi request còn kèm một câu `auth.verify` do gateway gọi. Job `RetentionJob` xóa theo `occurred_at`. Nếu dữ liệu quá nhiều thì giảm `retention.days`, hoặc tắt ghi bằng `app.query-log.enabled: false`.
+Lượng dữ liệu: một bản ghi cho mỗi thao tác. Job `RetentionJob` xóa theo `occurred_at`. Nếu dữ liệu quá nhiều thì giảm `retention.days`, hoặc tắt ghi bằng `app.query-log.enabled: false`.
 
 ## 9. Chạy và kiểm thử
 
 - Chạy: `cd log-service && ./mvnw spring-boot:run` (cổng 8090; cần MySQL). Thứ tự khi chạy cả hệ thống: identity-service, log-service, api-gateway, frontend. Nếu log-service chưa chạy thì identity vẫn chạy bình thường; các câu SQL trong thời gian đó bị bỏ, kèm một cảnh báo mỗi phút.
 - IntelliJ: `pom.xml` ở gốc có module `log-service`. Run configuration của `LogServiceApplication` phải dùng module `log-service`.
 - Test: `./mvnw test`, chạy trên H2 và không cần identity:
+  - `SqlAliasesTest`: thay alias bằng tên bảng.
   - `SqlFormatterTest`: dàn dòng, tên tham số, loại câu, bảng.
   - `ApiNamesTest`: quy ước tên.
   - `LogServiceTest`:
-    - ghi log: key, che giá trị, lô quá lớn;
+    - ghi log: key, gom nhiều câu vào một bản ghi, che giá trị, lô quá lớn;
     - tìm kiếm: tiền tố API, các bộ lọc kết hợp, facets, 404;
     - chỉ ADMIN: identity được giả bằng `HttpServer` của JDK;
     - retention.
-- Phía identity: `QueryLogCaptureTest` bật capture với H2 riêng (`querylogtest`) và thay chỗ gửi đi bằng một list trong bộ nhớ. Test kiểm tra request (pattern, status, request ID, user, giá trị tham số) và câu chạy nền (`background.<lớp>.<hàm>`).
+- Phía identity: `QueryLogCaptureTest` bật capture với H2 riêng (`querylogtest`) và thay chỗ gửi đi bằng một list trong bộ nhớ. Test kiểm tra: một request là một bản ghi; không ghi lời gọi tự động, câu kiểm tra token và câu ngoài request.
 - Phía gateway: `ApiGatewayTest.LogService` kiểm tra route `/api/v1/log/**` và việc chặn `/internal/**`.

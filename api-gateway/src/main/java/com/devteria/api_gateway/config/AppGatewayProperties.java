@@ -17,6 +17,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param rateLimit      per-client request limits
  * @param blockedPaths   never routed, answered 404 (code 2004) as if they did not exist: service-to-service
  *                       endpoints such as the log service's ingest (any service's internal/ paths)
+ * @param unloggedPaths  requests whose token check is kept out of the query log (the query-log screen itself)
  */
 @ConfigurationProperties(prefix = "app.gateway")
 public record AppGatewayProperties(
@@ -25,7 +26,8 @@ public record AppGatewayProperties(
         Duration verifyTimeout,
         int trustedProxies,
         RateLimit rateLimit,
-        List<String> blockedPaths) {
+        List<String> blockedPaths,
+        List<String> unloggedPaths) {
 
     public AppGatewayProperties {
         if (verifyUri == null || verifyUri.isBlank()) {
@@ -41,6 +43,7 @@ public record AppGatewayProperties(
         verifyTimeout = verifyTimeout == null ? Duration.ofSeconds(5) : verifyTimeout;
         rateLimit = rateLimit == null ? new RateLimit(false, null, null) : rateLimit;
         blockedPaths = blockedPaths == null ? List.of() : List.copyOf(blockedPaths);
+        unloggedPaths = unloggedPaths == null ? List.of() : List.copyOf(unloggedPaths);
     }
 
     /**

@@ -9,7 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * Notes who is logged in while the security context still exists (it is cleared before {@link QueryLogFilter}
+ * Starts the recording: the controller runs next, so queries from here on belong to the user's action. Notes who is logged in while the security context still exists (it is cleared before {@link QueryLogFilter}
  * finishes).
  */
 public class QueryLogUserInterceptor implements HandlerInterceptor {
@@ -17,8 +17,12 @@ public class QueryLogUserInterceptor implements HandlerInterceptor {
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
         QueryLogContext context = QueryLogContext.current();
+        if (context == null) {
+            return true;
+        }
+        context.recording = true;
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (context != null && auth != null && auth.isAuthenticated()
+        if (auth != null && auth.isAuthenticated()
                 && !(auth instanceof AnonymousAuthenticationToken)) {
             context.username = auth.getName();
         }
