@@ -1,5 +1,6 @@
 package com.devteria.identity_service.service;
 
+import com.devteria.identity_service.entity.SystemLock;
 import com.devteria.identity_service.dto.request.FamilyAccountRequest;
 import com.devteria.identity_service.dto.request.StudentRequest;
 import com.devteria.identity_service.dto.request.UserCreationRequest;
@@ -60,9 +61,11 @@ public class StudentService {
     UserService userService;
     UserMapper userMapper;
     AuditService auditService;
+    RowLocks rowLocks;
 
     @Transactional
     public StudentDTO createStudent(StudentRequest request) {
+        rowLocks.system(SystemLock.Name.STUDENT_CODE);
         Student student = Student.builder()
                 .code(nextCode())
                 .status(StudentStatus.ACTIVE)
@@ -76,7 +79,9 @@ public class StudentService {
 
     @Transactional
     public StudentDTO updateStudent(String studentId, StudentRequest request) {
-        Student student = findStudent(studentId);
+        // Enrolling takes the same lock, so nobody is enrolled while becoming INACTIVE.
+        Student student = rowLocks.lock(Student.class, studentId)
+                .orElseThrow(() -> new AppException(ErrorCode.STUDENT_NOT_FOUND));
         StudentStatus status = request.status() == null ? student.getStatus() : request.status();
         if (status == StudentStatus.INACTIVE && student.getStatus() == StudentStatus.ACTIVE
                 && enrollmentRepository.existsByStudentIdAndStatusIn(studentId, ScheduleRules.CURRENT)) {

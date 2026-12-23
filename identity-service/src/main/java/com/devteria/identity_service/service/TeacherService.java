@@ -1,5 +1,6 @@
 package com.devteria.identity_service.service;
 
+import com.devteria.identity_service.entity.Room;
 import com.devteria.identity_service.dto.request.TeacherDeactivationRequest;
 import com.devteria.identity_service.dto.request.TeacherRequest;
 import com.devteria.identity_service.dto.request.UserCreationRequest;
@@ -55,6 +56,7 @@ public class TeacherService {
     ScheduleRules scheduleRules;
     SessionGenerator sessionGenerator;
     AuditService auditService;
+    RowLocks rowLocks;
 
     @Transactional
     public TeacherCredentialDTO createTeacher(TeacherRequest request) {
@@ -147,11 +149,13 @@ public class TeacherService {
     @Transactional
     public TeacherDTO deactivateTeacher(String teacherId, TeacherDeactivationRequest request) {
         Teacher teacher = findTeacher(teacherId);
+        Map<String, String> replacements = request == null || request.replacements() == null
+                ? Map.of() : request.replacements();
+        lockForHandover(teacher, replacements.values());
         if (teacher.getStatus() == TeacherStatus.INACTIVE) {
             throw new AppException(ErrorCode.TEACHER_INACTIVE);
         }
-        Map<String, String> replacements = request == null || request.replacements() == null
-                ? Map.of() : request.replacements();
+        // Read again after the locks: a class may have been opened or closed while waiting.
         List<Clazz> openClasses = classRepository.findOpenByTeacherId(teacherId);
         List<String> missing = openClasses.stream()
                 .filter(c -> Texts.trimToNull(replacements.get(c.getId())) == null)
@@ -214,6 +218,17 @@ public class TeacherService {
             throw new AppException(ErrorCode.SUBJECT_NOT_FOUND);
         }
         return found.stream().collect(Collectors.toCollection(HashSet::new));
+    }
+
+    /** Classes, then teachers, then rooms, each in id order (see RowLocks). */
+    private void lockForHandover(Teacher teacher, Collection<String> replacementIds) {
+        List<Clazz> classes = classRepository.findOpenByTeacherId(teacher.getId());
+        rowLocks.lockAll(Clazz.class, classes.stream().map(Clazz::getId).toList());
+        Set<String> teacherIds = replacementIds.stream().filter(Objects::nonNull)
+                .collect(Collectors.toCollection(HashSet::new));
+        teacherIds.add(teacher.getId());
+        rowLocks.lockAll(Teacher.class, teacherIds);
+        rowLocks.lockAll(Room.class, classes.stream().map(c -> c.getRoom().getId()).toList());
     }
 
     private Teacher findTeacher(String id) {

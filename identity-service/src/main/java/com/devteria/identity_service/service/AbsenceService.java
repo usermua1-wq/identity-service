@@ -53,6 +53,7 @@ public class AbsenceService {
     CurrentUserProvider currentUserProvider;
     NotificationService notificationService;
     AuditService auditService;
+    RowLocks rowLocks;
     SettingsService settingsService;
     Clock clock;
 
@@ -175,12 +176,14 @@ public class AbsenceService {
         }
         Session missed = notice.getSession();
         String studentId = notice.getStudent().getId();
+        // The student's monthly limit and the room's free places are both counted below.
+        rowLocks.refresh(notice.getStudent());
         attendanceRepository.findBySessionIdAndStudentId(missed.getId(), studentId).ifPresent(a -> {
             if (a.getStatus() != AttendanceStatus.ABSENT_NOTIFIED) {
                 throw new AppException(ErrorCode.MAKEUP_NOT_ALLOWED, "Only a notified absence gets a makeup");
             }
         });
-        Session target = sessionRepository.findById(sessionId)
+        Session target = rowLocks.lock(Session.class, sessionId)
                 .orElseThrow(() -> new AppException(ErrorCode.SESSION_NOT_FOUND));
         if (target.getId().equals(missed.getId()) || target.getStatus() != SessionStatus.SCHEDULED
                 || !target.startsAt(clock.getZone()).isAfter(clock.instant())

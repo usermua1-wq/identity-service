@@ -65,6 +65,8 @@ Số test ghi ở các dòng giai đoạn 4 và 5 (199, 209) bị đếm dư. Đ
 - **Xóa sạch dữ liệu (người dùng chốt ngày 2026-12-18):** xóa mọi lớp, buổi học, ghi danh, điểm danh, báo nghỉ, nhận xét, bài tập, điểm, phiếu thu, thanh toán, thông báo, tin nhắn, học sinh, giáo viên và tài khoản giáo viên/phụ huynh (ngoại lệ một lần với BR-14 "không xóa tài khoản"). Giữ Admin, danh mục, cấu hình, nhật ký. Sao lưu trước ở `backups/before-reset-2026-12-18.sql`. Dữ liệu mẫu tự nạp tắt hẳn.
 - **Một học sinh chỉ một tài khoản gia đình (người dùng chốt ngày 2026-12-16):** học sinh đã gắn tài khoản thì không gắn thêm được (lỗi 1097), phải bỏ gắn trước. Một tài khoản vẫn gắn được nhiều con (anh chị em). Dữ liệu cũ có học sinh gắn 2 tài khoản thì giữ nguyên, Admin tự gỡ bớt. Màn chi tiết học sinh bỏ nút "Tạo tài khoản mới"; tài khoản gia đình tạo ở màn Tài khoản. API `POST /admin/students/{id}/accounts/new` vẫn còn (test dùng) và cũng chặn theo quy tắc này.
 - **Chi tiết mở dạng popup (người dùng yêu cầu ngày 2026-12-16):** các trang chi tiết mở từ trong app hiện trong popup rộng (`components/DetailModal`, danh sách `DETAIL_ROUTES` trong `App.tsx`), màn phía sau tải lại khi đóng. Mở thẳng đường dẫn vẫn là trang đầy đủ; biên lai luôn là trang riêng để in.
+- **Mở màn hình theo tab (người dùng yêu cầu ngày 2026-12-23):** mỗi menu mở ra một tab phía trên nội dung (áp dụng cho cả ba vai trò và điện thoại). Bấm menu của màn đã mở thì quay lại tab đó, ở đầu trang; menu dọc luôn hiện khi cuộn. Tôi tự quyết: bấm trên thanh tab thì về đúng vị trí cuộn cũ; tab giữ bộ lọc và nội dung đang nhập, dữ liệu tự tải lại khi quay lại tab; tab cuối cùng không đóng được; tải lại trình duyệt hoặc đăng xuất thì mất các tab; chi tiết vẫn mở bằng popup.
+- **Làm nổi tab và bảng (người dùng yêu cầu ngày 2026-12-23, ảnh `docs/Picture/highlight.png`):** tab đang mở nền xanh chữ trắng, tab khác xanh nhạt có viền; mọi bảng có tiêu đề nền xanh nhạt và viền quanh từng ô. Màu do tôi chọn theo màu xanh chính của Ant Design.
 - **Mọi dropdown gõ để tìm được** (người dùng yêu cầu ngày 2026-12-13): dùng `components/Select`, tìm theo nhãn, không phân biệt hoa thường và dấu. Có test chặn import `Select` thẳng từ antd.
 - **Cấp độ Lớp 6–12 và Đại học** đã thêm vào dữ liệu (người dùng yêu cầu ngày 2026-12-13); "Luyện thi vào 10" đã có nên không thêm bản trùng. Học sinh được gán cấp độ "Lớp N" theo khối ở trường. Danh sách cấp độ sắp theo số tự nhiên ("Lớp 6" trước "Lớp 10").
 - **Lọc danh sách học sinh (2026-12-13):** thêm lọc theo cấp độ, trường (`schoolId`) và năm sinh (`birthYear`). Học sinh không có ngày sinh không khớp năm nào.
@@ -334,7 +336,19 @@ Người dùng yêu cầu: ghi lại mọi câu SQL khi hệ thống chạy, vi�
   - Email: chỉ gửi khi bật, nội dung giống thông báo trong web, lỗi SMTP không làm hỏng thao tác (test đơn vị).
 - **Chạy thử trên MySQL:** khởi động tạo các bảng mới; sao lưu thật bằng mysqldump ra tệp 73 KB trong `backups/`; xuất Excel sĩ số lớp, báo cáo sĩ số và danh bạ tin nhắn trả về đúng.
 
+## Chuẩn bị chạy thật (2026-12-23)
+
+Người dùng yêu cầu sửa ba vấn đề nêu trong bản đánh giá backend, kèm tài liệu Word: `docs/Khac-phuc-3-van-de-backend.docx`.
+
+- ✅ **Khóa bí mật** ra khỏi mã nguồn, đã thay khóa ký token. Máy phát triển dùng `local-secrets.properties` (không có trong Git).
+- ✅ **Thao tác đồng thời:** khóa dòng, `@Version`, mã lỗi 1104. Thử trên MySQL: tắt khóa thì 9/10 test hỏng, có khóa thì đạt 10/10.
+- ✅ **Flyway** cho cả hai service. Database local đã lên phiên bản 2, dữ liệu giữ nguyên; bản sao lưu trước khi sửa: `identity-service/backups/before-flyway-2026-12-23-*.sql`.
+- Tôi tự quyết: dùng chung `DB_USERNAME`/`DB_PASSWORD` cho hai service; chờ khóa tối đa 10 giây; bỏ ba lớp vá dữ liệu lúc khởi động (database cũ hơn 2026-12-23 phải chạy bản mã nguồn trước đó một lần).
+- Chưa làm: việc trên server (khóa riêng, tài khoản MySQL riêng), mã phiếu/biên lai/học sinh vượt 99.999, thử tải.
+
 ## Chạy thử demo
+
+- Cần có `local-secrets.properties` ở thư mục gốc (chép từ `local-secrets.example.properties` rồi điền).
 
 - Chạy theo thứ tự: backend `cd identity-service && ./mvnw spring-boot:run` (cần MySQL, cổng 8080), log service `cd log-service && ./mvnw spring-boot:run` (cổng 8090, để có Nhật ký truy vấn), API gateway `cd api-gateway && ./mvnw spring-boot:run` (cổng 8888), rồi `cd frontend && npm run dev`, mở http://localhost:5173. Frontend gọi `/api/v1/identity/...` qua gateway; thiếu gateway thì mọi màn báo lỗi kết nối.
 - Vite 8 chỉ cho chạy một dev server cho mỗi dự án. Muốn chạy song song với server đang chạy thì build rồi dùng `GATEWAY_URL=http://localhost:8889 npx vite preview --port 5174`, với một gateway thứ hai chạy kèm `-Dspring-boot.run.arguments=--server.port=8889` và biến môi trường `IDENTITY_SERVICE_URL` trỏ tới backend thứ hai (chạy kèm `-Dspring-boot.run.arguments=--server.port=8081`).

@@ -1,5 +1,7 @@
 package com.devteria.identity_service.service;
 
+import com.devteria.identity_service.entity.Room;
+import com.devteria.identity_service.entity.Teacher;
 import com.devteria.identity_service.entity.Clazz;
 import com.devteria.identity_service.entity.Enrollment;
 import com.devteria.identity_service.enums.EnrollmentStatus;
@@ -36,15 +38,18 @@ public class ScheduleRules {
 
     ClassRepository classRepository;
     EnrollmentRepository enrollmentRepository;
+    RowLocks rowLocks;
 
     /**
      * BR-04: neither the teacher nor the room may have another open class at an overlapping time
-     * on a day both classes are open.
+     * on a day both classes are open. Locks both, so two classes can't take the same hours at once.
      *
      * @param classId the class being edited (left out of the search), or null for a new class
      */
     public void checkTeacherAndRoomFree(String classId, String teacherId, String roomId, LocalDate start,
                                         LocalDate end, List<Slot> slots) {
+        rowLocks.lock(Teacher.class, teacherId);
+        rowLocks.lock(Room.class, roomId);
         List<Clazz> candidates = classRepository.findOpenOverlapping(classId == null ? "" : classId, start, end,
                 teacherId, roomId);
         for (Clazz other : candidates) {

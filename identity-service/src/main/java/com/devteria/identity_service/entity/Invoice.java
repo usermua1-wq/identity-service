@@ -79,6 +79,10 @@ public class Invoice {
     @Builder.Default
     List<InvoiceLine> lines = new ArrayList<>();
 
+    /** Optimistic lock: saving an outdated copy fails with error 1104 instead of overwriting newer data. */
+    @Version
+    long version;
+
     @CreationTimestamp
     @Column(updatable = false)
     Instant createdAt;

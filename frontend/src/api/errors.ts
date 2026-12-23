@@ -40,6 +40,7 @@ const MESSAGES: Record<number, string> = {
   1101: 'Ngày bắt đầu không được trước hôm nay.',
   1102: 'Giáo viên đã đăng ký một khung giờ trùng.',
   1103: 'Đăng ký này đã hết hạn, không mở lớp được.',
+  1104: 'Người khác vừa thay đổi dữ liệu này cùng lúc, nên thao tác của bạn chưa được lưu. Tải lại rồi thử lại.',
   1097: 'Học sinh đã có tài khoản gia đình. Bỏ gắn tài khoản hiện tại trước khi gắn tài khoản khác.',
   1023: 'Không tìm thấy phòng học.',
   1024: 'Không tìm thấy giáo viên.',

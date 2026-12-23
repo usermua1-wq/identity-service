@@ -39,18 +39,17 @@ import java.util.Set;
 @PreAuthorize("hasRole('ADMIN')")
 public class EnrollmentService {
     EnrollmentRepository enrollmentRepository;
-    StudentRepository studentRepository;
-    ClassRepository classRepository;
     EnrollmentHoldRepository enrollmentHoldRepository;
     ScheduleRules scheduleRules;
     AuditService auditService;
+    RowLocks rowLocks;
     Clock clock;
 
     @Transactional
     public EnrollmentDTO enroll(EnrollmentRequest request) {
-        Student student = studentRepository.findById(request.studentId())
+        Student student = rowLocks.lock(Student.class, request.studentId())
                 .orElseThrow(() -> new AppException(ErrorCode.STUDENT_NOT_FOUND));
-        Clazz clazz = findClass(request.classId());
+        Clazz clazz = lockClass(request.classId());
         LocalDate joinedAt = request.joinedAt() == null ? today() : request.joinedAt();
         checkCanJoin(student, clazz, joinedAt, null);
 
@@ -61,7 +60,6 @@ public class EnrollmentService {
                 .status(request.trial() ? EnrollmentStatus.TRIAL : EnrollmentStatus.ACTIVE)
                 .billableFrom(request.trial() ? null : joinedAt)
                 .discountPercent(request.discountPercent() == null ? 0 : request.discountPercent())
-                .discountReason(request.discountPercent() == null || request.discountPercent() == 0 ? null : request.discountReason())
                 .discountReason(request.discountPercent() == null || request.discountPercent() == 0 ? null : request.discountReason())
                 .build());
         auditService.record(AuditAction.CREATE, AuditService.ENROLLMENTS_TABLE, enrollment.getId(), null,
@@ -94,7 +92,8 @@ public class EnrollmentService {
     public EnrollmentDTO resume(String enrollmentId) {
         Enrollment enrollment = findEnrollment(enrollmentId);
         requireStatus(enrollment, Set.of(EnrollmentStatus.ON_HOLD));
-        Clazz clazz = enrollment.getClazz();
+        rowLocks.refresh(enrollment.getStudent());
+        Clazz clazz = lockClass(enrollment.getClazz().getId());
         if (clazz.isClosed()) {
             throw new AppException(ErrorCode.CLASS_CLOSED);
         }
@@ -135,7 +134,8 @@ public class EnrollmentService {
     public EnrollmentDTO transfer(String enrollmentId, TransferRequest request) {
         Enrollment old = findEnrollment(enrollmentId);
         requireStatus(old, ScheduleRules.CURRENT);
-        Clazz target = findClass(request.toClassId());
+        rowLocks.refresh(old.getStudent());
+        Clazz target = lockClass(request.toClassId());
         if (target.getId().equals(old.getClazz().getId())) {
             throw new AppException(ErrorCode.ALREADY_ENROLLED);
         }
@@ -236,8 +236,9 @@ public class EnrollmentService {
         return LocalDate.now(clock);
     }
 
-    private Clazz findClass(String id) {
-        return classRepository.findById(id).orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
+    /** Seats are counted under this lock, so two students can't take the last one at once. */
+    private Clazz lockClass(String id) {
+        return rowLocks.lock(Clazz.class, id).orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
     }
 
     private Enrollment findEnrollment(String id) {

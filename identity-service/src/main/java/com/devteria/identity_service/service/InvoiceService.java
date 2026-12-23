@@ -39,6 +39,9 @@ import java.util.*;
 @PreAuthorize("hasRole('ADMIN')")
 public class InvoiceService {
     static final Set<InvoiceStatus> PAYABLE = EnumSet.of(InvoiceStatus.ISSUED, InvoiceStatus.PARTIAL, InvoiceStatus.OVERDUE);
+    /** Issued and not voided: its balance can move to the next month's invoice. */
+    private static final Set<InvoiceStatus> PAYABLE_OR_PAID = EnumSet.of(InvoiceStatus.ISSUED, InvoiceStatus.PARTIAL,
+            InvoiceStatus.OVERDUE, InvoiceStatus.PAID);
 
     InvoiceRepository invoiceRepository;
     InvoiceLineRepository invoiceLineRepository;
@@ -48,6 +51,7 @@ public class InvoiceService {
     InvoiceOverdueTask overdueTask;
     NotificationService notificationService;
     AuditService auditService;
+    RowLocks rowLocks;
     CurrentUserProvider currentUserProvider;
     AppFeeProperties properties;
     SettingsService settingsService;
@@ -75,13 +79,20 @@ public class InvoiceService {
     /** DRAFT → ISSUED: the previous invoice's balance moves here, and the families are told. */
     @Transactional
     public InvoiceDTO issue(String id) {
-        Invoice invoice = findInvoice(id);
+        Invoice invoice = lockInvoice(id);
         if (invoice.getStatus() != InvoiceStatus.DRAFT) {
             throw new AppException(ErrorCode.INVOICE_STATUS_INVALID);
         }
         InvoiceSnapshot before = InvoiceSnapshot.of(invoice);
         Optional<Invoice> previous = invoiceRepository.findOpenBefore(invoice.getStudent().getId(), invoice.getPeriod())
                 .stream().findFirst();
+        if (previous.isPresent()) {
+            Invoice old = previous.get();
+            rowLocks.refresh(old); // its balance moves here: no payment on it may slip in between
+            if (old.getCarriedToId() != null || !PAYABLE_OR_PAID.contains(old.getStatus())) {
+                throw new AppException(ErrorCode.CONCURRENT_UPDATE);
+            }
+        }
         invoice.setPreviousDebt(previous.map(Invoice::remaining).orElse(0L));
         invoice.recalculate();
         invoice.setIssuedAt(clock.instant());
@@ -108,15 +119,21 @@ public class InvoiceService {
     /** Issues every DRAFT of the month. Returns how many. */
     @Transactional
     public int issueAll(String period) {
-        List<Invoice> drafts = invoiceRepository.findAll(filter(period, InvoiceStatus.DRAFT, null, null));
-        drafts.forEach(i -> issue(i.getId()));
-        return drafts.size();
+        int issued = 0;
+        for (Invoice draft : invoiceRepository.findAll(filter(period, InvoiceStatus.DRAFT, null, null), Sort.by("id"))) {
+            rowLocks.refresh(draft);
+            if (draft.getStatus() == InvoiceStatus.DRAFT) { // else someone issued or voided it meanwhile
+                issue(draft.getId());
+                issued++;
+            }
+        }
+        return issued;
     }
 
     /** BR-13: VOID instead of deleting; not once money was paid, nor after a newer invoice took over the balance. */
     @Transactional
     public InvoiceDTO voidInvoice(String id, String reason) {
-        Invoice invoice = findInvoice(id);
+        Invoice invoice = lockInvoice(id);
         if (invoice.getStatus() == InvoiceStatus.VOID) {
             throw new AppException(ErrorCode.INVOICE_STATUS_INVALID);
         }
@@ -130,6 +147,7 @@ public class InvoiceService {
         invoiceRepository.save(invoice);
         // The balance it took over goes back to the older invoice.
         for (Invoice older : invoiceRepository.findAll((root, q, cb) -> cb.equal(root.get("carriedToId"), id))) {
+            rowLocks.refresh(older);
             InvoiceSnapshot olderBefore = InvoiceSnapshot.of(older);
             older.setCarriedToId(null);
             invoiceRepository.save(older);
@@ -145,7 +163,7 @@ public class InvoiceService {
     /** A line with a reason: negative lowers the invoice (giảm, hoàn tiền), positive adds to it. */
     @Transactional
     public InvoiceDetailDTO addManualLine(String id, ManualLineRequest request) {
-        Invoice invoice = findInvoice(id);
+        Invoice invoice = lockInvoice(id);
         if (invoice.getStatus() == InvoiceStatus.VOID) {
             throw new AppException(ErrorCode.INVOICE_STATUS_INVALID);
         }
@@ -174,7 +192,7 @@ public class InvoiceService {
     /** Only while the invoice is a DRAFT; afterwards add an opposite line instead. */
     @Transactional
     public InvoiceDetailDTO removeManualLine(String id, String lineId) {
-        Invoice invoice = findInvoice(id);
+        Invoice invoice = lockInvoice(id);
         if (invoice.getStatus() != InvoiceStatus.DRAFT) {
             throw new AppException(ErrorCode.INVOICE_STATUS_INVALID);
         }
@@ -194,7 +212,7 @@ public class InvoiceService {
     /** Cash or transfer, in as many payments as needed; never more than what is left. */
     @Transactional
     public PaymentDTO pay(String id, PaymentRequest request) {
-        Invoice invoice = findInvoice(id);
+        Invoice invoice = lockInvoice(id);
         if (!PAYABLE.contains(invoice.getStatus())) {
             throw new AppException(ErrorCode.INVOICE_STATUS_INVALID);
         }
@@ -208,6 +226,7 @@ public class InvoiceService {
         }
         User me = currentUserProvider.getCurrentUser();
         InvoiceSnapshot before = InvoiceSnapshot.of(invoice);
+        rowLocks.system(SystemLock.Name.RECEIPT_CODE);
         Payment payment = paymentRepository.save(Payment.builder()
                 .code(nextReceiptCode())
                 .invoice(invoice)
@@ -252,8 +271,15 @@ public class InvoiceService {
                 : invoiceRepository.findByIdIn(invoiceIds).stream()
                 .filter(i -> PAYABLE.contains(i.getStatus()) && i.getCarriedToId() == null && i.remaining() > 0)
                 .toList();
-        invoices.forEach(overdueTask::remind);
-        return invoices.size();
+        int reminded = 0;
+        for (Invoice invoice : invoices.stream().sorted(Comparator.comparing(Invoice::getId)).toList()) {
+            rowLocks.refresh(invoice);
+            if (PAYABLE.contains(invoice.getStatus()) && invoice.getCarriedToId() == null && invoice.remaining() > 0) {
+                overdueTask.remind(invoice);
+                reminded++;
+            }
+        }
+        return reminded;
     }
 
     // ----- Reports (AD-12) -----
@@ -354,6 +380,11 @@ public class InvoiceService {
         sub.select(line.get("invoice").get("id"))
                 .where(cb.equal(line.get("enrollment").get("clazz").get("id"), classId));
         return root.get("id").in(sub);
+    }
+
+    /** For changes: payments, adjustments, voiding and the daily job on one invoice take turns. */
+    private Invoice lockInvoice(String id) {
+        return rowLocks.lock(Invoice.class, id).orElseThrow(() -> new AppException(ErrorCode.INVOICE_NOT_FOUND));
     }
 
     private Invoice findInvoice(String id) {

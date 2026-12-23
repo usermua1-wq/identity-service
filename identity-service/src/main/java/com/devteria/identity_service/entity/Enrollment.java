@@ -66,6 +66,10 @@ public class Enrollment {
     /** The enrollment this one was transferred from, if any. */
     String transferredFromId;
 
+    /** Optimistic lock: saving an outdated copy fails with error 1104 instead of overwriting newer data. */
+    @Version
+    long version;
+
     @CreationTimestamp
     @Column(updatable = false)
     Instant createdAt;

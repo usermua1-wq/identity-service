@@ -52,6 +52,7 @@ public class SessionService {
     SessionGenerator sessionGenerator;
     NotificationService notificationService;
     AuditService auditService;
+    RowLocks rowLocks;
     CurrentUserProvider currentUserProvider;
     SettingsService settingsService;
     Clock clock;
@@ -116,7 +117,7 @@ public class SessionService {
     @PreAuthorize("hasRole('TEACHER')")
     @Transactional
     public SessionDetailDTO markAsTeacher(String sessionId, AttendanceRequest request) {
-        Session session = findSession(sessionId);
+        Session session = lockSession(sessionId);
         User me = currentUserProvider.getCurrentUser();
         requireSessionTeacher(session, me);
         if (clock.instant().isAfter(editableUntil(session))) {
@@ -130,7 +131,7 @@ public class SessionService {
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public SessionDetailDTO markAsAdmin(String sessionId, AttendanceRequest request) {
-        Session session = findSession(sessionId);
+        Session session = lockSession(sessionId);
         mark(session, request, currentUserProvider.getCurrentUser());
         return detail(session, true, null);
     }
@@ -139,7 +140,7 @@ public class SessionService {
     @PreAuthorize("hasRole('TEACHER')")
     @Transactional
     public SessionDTO closeAsTeacher(String sessionId, CloseSessionRequest request) {
-        Session session = findSession(sessionId);
+        Session session = lockSession(sessionId);
         requireSessionTeacher(session, currentUserProvider.getCurrentUser());
         return close(session, request.content());
     }
@@ -147,7 +148,7 @@ public class SessionService {
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public SessionDTO closeAsAdmin(String sessionId, CloseSessionRequest request) {
-        return close(findSession(sessionId), request.content());
+        return close(lockSession(sessionId), request.content());
     }
 
     // ----- Admin changes (AD-06) -----
@@ -163,7 +164,7 @@ public class SessionService {
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public SessionDTO cancel(String sessionId, String reason) {
-        Session session = findSession(sessionId);
+        Session session = lockSession(sessionId);
         requireUpcoming(session);
         SessionSnapshot before = SessionSnapshot.of(session);
         session.setStatus(SessionStatus.CANCELLED);
@@ -177,7 +178,7 @@ public class SessionService {
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public SessionDTO reschedule(String sessionId, RescheduleRequest request) {
-        Session session = findSession(sessionId);
+        Session session = lockSession(sessionId);
         requireUpcoming(session);
         Room room = Texts.trimToNull(request.roomId()) == null ? session.getRoom() : findRoom(request.roomId());
         requireFuture(request.date(), request.startTime());
@@ -198,11 +199,11 @@ public class SessionService {
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public SessionDTO substitute(String sessionId, String teacherId) {
-        Session session = findSession(sessionId);
+        Session session = lockSession(sessionId);
         if (session.getStatus() != SessionStatus.SCHEDULED) {
             throw new AppException(ErrorCode.SESSION_STATUS_INVALID);
         }
-        Teacher teacher = findTeacher(teacherId);
+        Teacher teacher = lockTeacher(teacherId);
         if (teacher.getStatus() != TeacherStatus.ACTIVE) {
             throw new AppException(ErrorCode.TEACHER_INACTIVE);
         }
@@ -219,13 +220,13 @@ public class SessionService {
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public SessionDTO createMakeupSession(String classId, MakeupSessionRequest request) {
-        Clazz clazz = classRepository.findById(classId).orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
+        Clazz clazz = rowLocks.lock(Clazz.class, classId).orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
         if (clazz.isClosed()) {
             throw new AppException(ErrorCode.CLASS_CLOSED);
         }
         Room room = Texts.trimToNull(request.roomId()) == null ? clazz.getRoom() : findRoom(request.roomId());
         Teacher teacher = Texts.trimToNull(request.teacherId()) == null ? clazz.getTeacher()
-                : findTeacher(request.teacherId());
+                : lockTeacher(request.teacherId());
         if (teacher.getStatus() != TeacherStatus.ACTIVE) {
             throw new AppException(ErrorCode.TEACHER_INACTIVE);
         }
@@ -361,12 +362,17 @@ public class SessionService {
         }
     }
 
+    /** For changes: two people changing one session (cancel, move, substitute, close, mark) take turns. */
+    private Session lockSession(String id) {
+        return rowLocks.lock(Session.class, id).orElseThrow(() -> new AppException(ErrorCode.SESSION_NOT_FOUND));
+    }
+
     Session findSession(String id) {
         return sessionRepository.findById(id).orElseThrow(() -> new AppException(ErrorCode.SESSION_NOT_FOUND));
     }
 
-    private Teacher findTeacher(String id) {
-        return teacherRepository.findById(id).orElseThrow(() -> new AppException(ErrorCode.TEACHER_NOT_FOUND));
+    private Teacher lockTeacher(String id) {
+        return rowLocks.lock(Teacher.class, id).orElseThrow(() -> new AppException(ErrorCode.TEACHER_NOT_FOUND));
     }
 
     private Room findRoom(String id) {

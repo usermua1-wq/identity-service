@@ -243,7 +243,7 @@ Lỗi:
 ## 6. Bảo mật
 
 - **Đọc**: `AdminOnlyInterceptor` áp cho mọi đường dẫn trừ `/internal/**`. Interceptor chuyển nguyên header `Authorization` của người gọi tới `GET /identity/me`, nên mọi kiểm tra của identity đều được áp dụng: chữ ký, hết hạn, đã logout, tài khoản bị khóa, bắt đổi mật khẩu. Sau đó chỉ cho qua khi `role == ADMIN`. log-service không giữ khóa ký JWT.
-- **Ghi**: dùng key chung `X-Ingest-Key` (biến môi trường `LOG_INGEST_KEY`, mặc định `dev-log-ingest-key`; trên server thật **phải đổi**). Phía identity đặt key này ở `app.query-log.ingest-key`.
+- **Ghi**: dùng key chung `X-Ingest-Key` (biến môi trường `LOG_INGEST_KEY` hoặc `local-secrets.properties` ở thư mục gốc, không có giá trị mặc định). Phía identity đặt key này ở `app.query-log.ingest-key`.
 - **Gateway** không bao giờ chuyển tiếp `/api/v1/*/internal/**` (`app.gateway.blocked-paths`, `BlockedPathsFilter`, trả 404 mã 2004). Các service gọi nhau trực tiếp trong mạng nội bộ. Khi triển khai, **chỉ mở cổng gateway**, không mở cổng 8090.
 - **Giá trị nhạy cảm**: tham số có tên nằm trong `app.format.masked-params` (mặc định `password_hash`, `password`, `secret`) được thay bằng `***` **trước khi lưu**, cả trong `sql_text` lẫn `queries_json`. Riêng SQL gốc chỉ có dấu `?` nên không chứa giá trị.
 - Log có thể chứa dữ liệu cá nhân (tên, số điện thoại, …). Vì vậy chỉ ADMIN được đọc, và dữ liệu tự xóa sau `retention.days`.
@@ -255,8 +255,8 @@ log-service (`log-service/src/main/resources/application.yaml`):
 | Khóa | Mặc định | Ý nghĩa |
 | --- | --- | --- |
 | `server.port` | 8090 | |
-| `spring.datasource.*` | `log_service`, root/root | CSDL riêng, cùng máy chủ MySQL |
-| `app.ingest-key` | `${LOG_INGEST_KEY:dev-log-ingest-key}` | key chung để ghi |
+| `spring.datasource.*` | `log_service`; đăng nhập bằng `DB_USERNAME`/`DB_PASSWORD` | CSDL riêng, cùng máy chủ MySQL; đổi địa chỉ bằng `LOG_DB_URL`. Bảng do Flyway tạo (`db/migration`), Hibernate chỉ kiểm tra |
+| `app.ingest-key` | `${LOG_INGEST_KEY}` | key chung để ghi |
 | `app.ingest-max-batch` | 1000 | số câu tối đa trong một lần gửi |
 | `app.identity-me-uri` | `${IDENTITY_SERVICE_URL:http://localhost:8080}/identity/me` | dùng để kiểm tra ADMIN |
 | `app.identity-timeout` | 5s | |
@@ -272,7 +272,7 @@ identity-service (`app.query-log.*`):
 | `enabled` | `true` (main) / `false` (test) | bật hoặc tắt toàn bộ việc ghi |
 | `service-name` | `identity-service` | tên module hiện ở màn hình |
 | `endpoint` | `${LOG_SERVICE_URL:http://localhost:8090}/log/internal/queries` | |
-| `ingest-key` | `${LOG_INGEST_KEY:dev-log-ingest-key}` | phải trùng với log-service |
+| `ingest-key` | `${LOG_INGEST_KEY}` | phải trùng với log-service |
 | `queue-capacity` | 2000 | số bản ghi chờ gửi; đầy thì bỏ bản ghi mới |
 | `batch-size` | 50 | số bản ghi mỗi lô |
 | `flush-interval` | 1s | khoảng thời gian giữa hai lần gửi |

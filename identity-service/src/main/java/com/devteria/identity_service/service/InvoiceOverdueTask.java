@@ -29,6 +29,7 @@ public class InvoiceOverdueTask {
     InvoiceRepository invoiceRepository;
     NotificationService notificationService;
     AuditService auditService;
+    RowLocks rowLocks;
     SettingsService settingsService;
     Clock clock;
 
@@ -44,7 +45,13 @@ public class InvoiceOverdueTask {
         }
         LocalDate today = LocalDate.now(clock);
         List<Invoice> due = invoiceRepository.findDueSoon(today, today.plusDays(days));
+        int told = 0;
         for (Invoice invoice : due) {
+            rowLocks.refresh(invoice);
+            if (!stillOwed(invoice) || invoice.getDueSoonAt() != null) {
+                continue;
+            }
+            told++;
             invoice.setDueSoonAt(clock.instant());
             invoiceRepository.save(invoice);
             notificationService.notifyFamilies(invoice.getStudent().getId(), NotificationType.PAYMENT_DUE_SOON,
@@ -54,14 +61,20 @@ public class InvoiceOverdueTask {
                             InvoiceService.money(invoice.remaining()), Schedules.formatDate(invoice.getDueDate())),
                     null, invoice.getId());
         }
-        return due.size();
+        return told;
     }
 
     /** Invoices past their due date with money left become OVERDUE, and their families are reminded once. */
     @Transactional
     public int run() {
         List<Invoice> overdue = invoiceRepository.findNewlyOverdue(LocalDate.now(clock));
+        int marked = 0;
         for (Invoice invoice : overdue) {
+            rowLocks.refresh(invoice);
+            if (!stillOwed(invoice)) {
+                continue;
+            }
+            marked++;
             InvoiceSnapshot before = InvoiceSnapshot.of(invoice);
             invoice.setStatus(InvoiceStatus.OVERDUE);
             invoiceRepository.save(invoice);
@@ -69,9 +82,16 @@ public class InvoiceOverdueTask {
                     InvoiceSnapshot.of(invoice));
             remind(invoice);
         }
-        return overdue.size();
+        return marked;
     }
 
+    /** Checked again once locked: a payment may have come in since the list was read. */
+    private static boolean stillOwed(Invoice invoice) {
+        return (invoice.getStatus() == InvoiceStatus.ISSUED || invoice.getStatus() == InvoiceStatus.PARTIAL)
+                && invoice.getCarriedToId() == null && invoice.remaining() > 0;
+    }
+
+    /** The caller has locked the invoice. */
     @Transactional
     public void remind(Invoice invoice) {
         InvoiceSnapshot before = InvoiceSnapshot.of(invoice);

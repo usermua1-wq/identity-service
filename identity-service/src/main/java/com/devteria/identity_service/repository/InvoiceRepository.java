@@ -38,6 +38,7 @@ public interface InvoiceRepository extends JpaRepository<Invoice, String>, JpaSp
             select i from Invoice i
             where i.status in ('ISSUED', 'PARTIAL') and i.dueDate < :today and i.carriedToId is null
               and i.amountDue > i.paidAmount
+            order by i.id
             """)
     List<Invoice> findNewlyOverdue(LocalDate today);
 
@@ -46,6 +47,7 @@ public interface InvoiceRepository extends JpaRepository<Invoice, String>, JpaSp
             select i from Invoice i
             where i.status in ('ISSUED', 'PARTIAL') and i.dueDate between :today and :until
               and i.carriedToId is null and i.amountDue > i.paidAmount and i.dueSoonAt is null
+            order by i.id
             """)
     List<Invoice> findDueSoon(LocalDate today, LocalDate until);
 

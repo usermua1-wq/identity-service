@@ -1,5 +1,7 @@
 package com.devteria.identity_service.service;
 
+import com.devteria.identity_service.entity.Room;
+import com.devteria.identity_service.entity.Teacher;
 import com.devteria.identity_service.entity.ClassSchedule;
 import com.devteria.identity_service.entity.Clazz;
 import com.devteria.identity_service.entity.Session;
@@ -26,12 +28,16 @@ import java.time.LocalTime;
 public class SessionRules {
     SessionRepository sessionRepository;
     ClassRepository classRepository;
+    RowLocks rowLocks;
 
     public void checkFree(String sessionId, LocalDate date, LocalTime start, LocalTime end, String teacherId,
                           String roomId) {
         if (!end.isAfter(start)) {
             throw new AppException(ErrorCode.TIME_INVALID);
         }
+        // Same locks as ScheduleRules, so a session and a class can't take the same hours at once either.
+        rowLocks.lock(Teacher.class, teacherId);
+        rowLocks.lock(Room.class, roomId);
         Slot slot = new Slot(date.getDayOfWeek().getValue() + 1, start, end);
         for (Session other : sessionRepository.findBusy(date, sessionId == null ? "" : sessionId, teacherId, roomId)) {
             if (slot.overlapsTime(other.getStartTime(), other.getEndTime())) {

@@ -75,6 +75,7 @@ public class CatalogService {
     StudentRepository studentRepository;
     SchoolRepository schoolRepository;
     AuditService auditService;
+    RowLocks rowLocks;
 
     // ----- Subjects -----
 
@@ -234,7 +235,8 @@ public class CatalogService {
 
     @Transactional
     public RoomDTO updateRoom(String id, RoomRequest request) {
-        Room room = findRoom(id);
+        // Classes are opened under the same lock, so none can grow past the new capacity meanwhile.
+        Room room = rowLocks.lock(Room.class, id).orElseThrow(() -> new AppException(ErrorCode.ROOM_NOT_FOUND));
         String name = request.name().trim();
         if (roomRepository.existsByNameIgnoreCaseAndIdNot(name, id)) {
             throw new AppException(ErrorCode.NAME_EXISTED);

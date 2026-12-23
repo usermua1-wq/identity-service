@@ -65,17 +65,6 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, String> 
             """)
     List<Enrollment> findBillable(java.time.LocalDate from, java.time.LocalDate to);
 
-    /**
-     * Enrollments made before phase 4 have no billableFrom. An ACTIVE one without it can only be such an old row
-     * (new code always sets it), so its fees start on its join day.
-     */
-    @org.springframework.data.jpa.repository.Modifying
-    @Query("""
-            update Enrollment e set e.billableFrom = e.joinedAt
-            where e.billableFrom is null and e.status = com.devteria.identity_service.enums.EnrollmentStatus.ACTIVE
-            """)
-    int fillMissingBillableFrom();
-
     /** AD-12: every enrollment with its student and class, for the new / left students report. */
     @Query("select e from Enrollment e join fetch e.student join fetch e.clazz")
     List<Enrollment> findAllWithStudentAndClass();

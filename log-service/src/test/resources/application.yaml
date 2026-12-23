@@ -1,4 +1,6 @@
 spring:
+  flyway:
+    enabled: false   # H2 tables come from the entities; the migrations are MySQL SQL
   application:
     name: log-service-test
   datasource:

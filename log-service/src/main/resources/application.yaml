@@ -6,14 +6,22 @@ server:
 spring:
   application:
     name: log-service
+  config:
+    # Local values of the secrets below (git-ignored; copy local-secrets.example.properties at the repo root).
+    # On a server set environment variables instead: they win over the file.
+    import: "optional:file:./local-secrets.properties,optional:file:../local-secrets.properties"
   datasource:
     # Own database on the same MySQL server; created on first start.
-    url: "jdbc:mysql://localhost:3306/log_service?createDatabaseIfNotExist=true"
-    username: root
-    password: root
+    url: "${LOG_DB_URL:jdbc:mysql://localhost:3306/log_service?createDatabaseIfNotExist=true}"
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  flyway:
+    # Schema changes are numbered SQL files in src/main/resources/db/migration, run once each at startup.
+    baseline-on-migrate: true    # a database that had tables before Flyway starts at version 1
+    baseline-version: 1
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate       # Flyway changes the schema; Hibernate only checks it
     show-sql: false            # never print or capture this service's own queries
     properties:
       hibernate:
@@ -27,8 +35,8 @@ management:
         include: health
 
 app:
-  # Shared secret the other services send in X-Ingest-Key; set LOG_INGEST_KEY on a real server.
-  ingest-key: ${LOG_INGEST_KEY:dev-log-ingest-key}
+  # Shared secret the other services send in X-Ingest-Key: the environment variable LOG_INGEST_KEY, no default.
+  ingest-key: ${LOG_INGEST_KEY}
   ingest-max-batch: 1000
   # The search screens are for ADMIN only: the caller's token is checked against the identity service.
   identity-me-uri: ${IDENTITY_SERVICE_URL:http://localhost:8080}/identity/me

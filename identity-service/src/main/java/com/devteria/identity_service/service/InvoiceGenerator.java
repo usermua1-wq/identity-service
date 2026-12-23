@@ -38,10 +38,13 @@ public class InvoiceGenerator {
     SessionRepository sessionRepository;
     SessionGenerator sessionGenerator;
     AuditService auditService;
+    RowLocks rowLocks;
     AppFeeProperties properties;
 
     @Transactional
     public InvoiceGenerationDTO generate(YearMonth month) {
+        // The Admin and the monthly job may start at once: the second waits, then finds the drafts already made.
+        rowLocks.system(SystemLock.Name.INVOICE_RUN);
         // The whole month's sessions must exist before they are counted.
         sessionGenerator.generate(month.atDay(1), month.atEndOfMonth(), null);
         sessionRepository.flush();
@@ -76,6 +79,7 @@ public class InvoiceGenerator {
         for (var entry : byStudent.entrySet()) {
             Student student = entry.getKey();
             Optional<Invoice> existing = invoiceRepository.findCurrent(student.getId(), month.toString());
+            existing.ifPresent(rowLocks::refresh); // it may be issued at this very moment
             if (existing.isPresent() && existing.get().getStatus() != InvoiceStatus.DRAFT) {
                 skipped++;
                 continue;

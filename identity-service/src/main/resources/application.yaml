@@ -6,18 +6,32 @@ server:
     # the gateway's X-Forwarded-For; Tomcat only trusts it from internal addresses (localhost, 10.x, 192.168.x...).
     forward-headers-strategy: native
 spring:
+  config:
+    # Local values of the secrets below (git-ignored; copy local-secrets.example.properties at the repo root).
+    # On a server set environment variables instead: they win over the file.
+    import: "optional:file:./local-secrets.properties,optional:file:../local-secrets.properties"
   datasource:
-    url: "jdbc:mysql://localhost:3306/identity_service"
-    username: root
-    password: root
+    url: "${IDENTITY_DB_URL:jdbc:mysql://localhost:3306/identity_service}"
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      # After waiting for a row lock, the next query must see what the other transaction just committed.
+      # MySQL's default (REPEATABLE READ) would still show the old rows, e.g. an old seat count. See RowLocks.
+      transaction-isolation: TRANSACTION_READ_COMMITTED
+      connection-init-sql: "SET SESSION innodb_lock_wait_timeout = 10"   # seconds; then the user gets error 1104
+
+  flyway:
+    # Schema changes are numbered SQL files in src/main/resources/db/migration, run once each at startup.
+    baseline-on-migrate: true    # a database that had tables before Flyway starts at version 1
+    baseline-version: 1
 
   jpa:
     hibernate:
-      ddl-auto: update   # create / create-drop / validate / none / update
+      ddl-auto: validate   # Flyway changes the schema; Hibernate only checks that it matches the entities
     show-sql: true
 
   jwt:
-    signingKey: "32f246e932823105f0707c4a85648d72623d3183ea74944ec205842751af539a"
+    signingKey: ${JWT_SIGNING_KEY}   # at least 64 bytes (HS512); JwtKeyCheck refuses a short or leaked key
     token-duration: 3600 #seconds
     refreshable-duration: 3600 #seconds
 
@@ -79,14 +93,14 @@ app:
     cron: "0 30 0 * * *"          # sao lưu tự động lúc 0h30 mỗi đêm
   init:
     admin-username: admin     # tài khoản ADMIN đầu tiên, tạo khi chưa có ADMIN nào
-    admin-password: admin     # bắt buộc đổi ở lần đăng nhập đầu
+    admin-password: ${ADMIN_PASSWORD:admin}     # bắt buộc đổi ở lần đăng nhập đầu
   demo-data:
     enabled: false            # tắt từ 2026-12-18 (dữ liệu làm lại từ đầu). Bật true để lúc khởi động tự thêm dữ liệu mẫu còn thiếu; seeder tạo lớp kiểu cũ, không có đăng ký giờ dạy
   query-log:
     enabled: true                 # gửi SQL của các thao tác người dùng sang log-service, mỗi lần gọi API là một bản ghi (log-service/TECHNICAL.md); tắt: false
     service-name: identity-service
     endpoint: ${LOG_SERVICE_URL:http://localhost:8090}/log/internal/queries
-    ingest-key: ${LOG_INGEST_KEY:dev-log-ingest-key}   # phải trùng app.ingest-key của log-service
+    ingest-key: ${LOG_INGEST_KEY}   # phải trùng app.ingest-key của log-service
     queue-capacity: 2000          # số bản ghi chờ gửi tối đa; đầy thì bỏ bản ghi mới (không làm chậm ứng dụng)
     batch-size: 50
     flush-interval: 1s

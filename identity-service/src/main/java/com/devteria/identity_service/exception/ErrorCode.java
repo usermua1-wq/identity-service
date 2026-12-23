@@ -35,6 +35,7 @@ public enum ErrorCode {
     REGISTRATION_TOO_FAR(1100, "Teaching time can be registered at most {months} months ahead", HttpStatus.BAD_REQUEST),
     REGISTRATION_IN_PAST(1101, "The registration cannot start in the past", HttpStatus.BAD_REQUEST),
     REGISTRATION_OVERLAP(1102, "The teacher already registered an overlapping time", HttpStatus.BAD_REQUEST),
+    CONCURRENT_UPDATE(1104, "Someone else changed this at the same time; reload and try again", HttpStatus.CONFLICT),
     REGISTRATION_EXPIRED(1103, "The registration has already ended", HttpStatus.BAD_REQUEST),
     STUDENT_HAS_ACCOUNT(1097, "The student already has a family account; unlink it first", HttpStatus.BAD_REQUEST),
     SUBJECT_GRADE_MISMATCH(1096, "The subject is not taught at this level's school stage", HttpStatus.BAD_REQUEST),

@@ -3,6 +3,7 @@ package com.devteria.identity_service.exception;
 import com.devteria.identity_service.dto.response.ApiResponse;
 import jakarta.validation.ConstraintViolation;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -36,6 +37,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(value = MethodArgumentTypeMismatchException.class)
     ResponseEntity<ApiResponse<?>> handlingTypeMismatch(MethodArgumentTypeMismatchException exception) {
         return respond(ErrorCode.INVALID_KEY, "Parameter '" + exception.getName() + "' is not valid");
+    }
+
+    /** An outdated copy (@Version), a deadlock, or a row lock that took too long: nothing was saved, try again. */
+    @ExceptionHandler(value = ConcurrencyFailureException.class)
+    ResponseEntity<ApiResponse<?>> handlingConcurrency(ConcurrencyFailureException exception) {
+        log.warn("Concurrent update: {}", exception.getMessage());
+        return respond(ErrorCode.CONCURRENT_UPDATE, ErrorCode.CONCURRENT_UPDATE.getMessage());
     }
 
     @ExceptionHandler(value = AppException.class)

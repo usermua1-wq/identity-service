@@ -48,11 +48,11 @@ import java.util.Locale;
 public class ClassService {
     ClassRepository classRepository;
     TeachingRegistrationRepository registrationRepository;
-    RoomRepository roomRepository;
     EnrollmentRepository enrollmentRepository;
     ScheduleRules scheduleRules;
     SessionGenerator sessionGenerator;
     AuditService auditService;
+    RowLocks rowLocks;
     Clock clock;
 
     /**
@@ -61,7 +61,7 @@ public class ClassService {
      */
     @Transactional
     public ClassDTO createClass(ClassRequest request) {
-        TeachingRegistration registration = registrationRepository.findById(request.registrationId())
+        TeachingRegistration registration = rowLocks.lock(TeachingRegistration.class, request.registrationId())
                 .orElseThrow(() -> new AppException(ErrorCode.REGISTRATION_NOT_FOUND));
         if (registration.getClazz() != null) {
             throw new AppException(ErrorCode.REGISTRATION_USED);
@@ -72,7 +72,8 @@ public class ClassService {
         Subject subject = registration.getSubject();
         Level level = registration.getLevel();
         Teacher teacher = registration.getTeacher();
-        Room room = findRoom(request.roomId());
+        rowLocks.refresh(teacher);
+        Room room = lockRoom(request.roomId());
         List<Slot> slots = slotsOf(registration);
         checkTeacher(teacher, subject);
         checkStage(subject, level);
@@ -106,11 +107,12 @@ public class ClassService {
     /** Edits a class that isn't closed: name, room and size. Its times come from its registration and stay. */
     @Transactional
     public ClassDTO updateClass(String classId, ClassUpdateRequest request) {
-        Clazz clazz = findClass(classId);
+        Clazz clazz = lockClass(classId);
         if (clazz.isClosed()) {
             throw new AppException(ErrorCode.CLASS_CLOSED);
         }
-        Room room = findRoom(request.roomId());
+        rowLocks.refresh(clazz.getTeacher());
+        Room room = lockRoom(request.roomId());
         List<Slot> slots = Schedules.slots(clazz.getSchedules());
         checkBasics(clazz.getStartDate(), clazz.getEndDate(), request.maxStudents(), room, slots);
         long seated = enrollmentRepository.countByClazzIdAndStatusIn(classId, ScheduleRules.SEATED);
@@ -137,7 +139,7 @@ public class ClassService {
     /** Closes the class. Students still in it leave it today. */
     @Transactional
     public ClassDTO closeClass(String classId) {
-        Clazz clazz = findClass(classId);
+        Clazz clazz = lockClass(classId);
         if (clazz.isClosed()) {
             throw new AppException(ErrorCode.CLASS_CLOSED);
         }
@@ -274,7 +276,11 @@ public class ClassService {
         return classRepository.findById(id).orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
     }
 
-    private Room findRoom(String id) {
-        return roomRepository.findById(id).orElseThrow(() -> new AppException(ErrorCode.ROOM_NOT_FOUND));
+    private Clazz lockClass(String id) {
+        return rowLocks.lock(Clazz.class, id).orElseThrow(() -> new AppException(ErrorCode.CLASS_NOT_FOUND));
+    }
+
+    private Room lockRoom(String id) {
+        return rowLocks.lock(Room.class, id).orElseThrow(() -> new AppException(ErrorCode.ROOM_NOT_FOUND));
     }
 }

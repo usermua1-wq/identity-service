@@ -50,6 +50,7 @@ public class TeachingRegistrationService {
     SubjectRepository subjectRepository;
     CurrentUserProvider currentUserProvider;
     AuditService auditService;
+    RowLocks rowLocks;
     AppSessionProperties properties;
     Clock clock;
 
@@ -157,7 +158,7 @@ public class TeachingRegistrationService {
 
     /** Teachers may change only their own; nobody may change one a class was opened from. */
     private TeachingRegistration findEditable(String id) {
-        TeachingRegistration registration = registrationRepository.findById(id)
+        TeachingRegistration registration = rowLocks.lock(TeachingRegistration.class, id)
                 .orElseThrow(() -> new AppException(ErrorCode.REGISTRATION_NOT_FOUND));
         if (!isAdmin() && !registration.getTeacher().getId().equals(currentTeacher().getId())) {
             // Someone else's answers like an unknown one.

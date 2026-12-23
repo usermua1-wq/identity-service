@@ -37,8 +37,7 @@ public class Student {
 
     /**
      * Picked from the school catalog (added beyond the spec, 2026-12-13). Required by StudentService; the column is
-     * nullable only so it can be added to a table that already has rows. SchoolBackfill moves the old free-text
-     * column "school" over to it.
+     * nullable only because it was added to a table that already had rows.
      */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "school_id")
