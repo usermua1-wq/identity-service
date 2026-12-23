@@ -13,6 +13,8 @@ export function useChild() {
     sessionStorage.setItem(KEY, id);
     setStudentIdState(id);
   };
+  // Runs again each time this page's tab is shown: another tab may have switched to another child.
+  useEffect(() => setStudentIdState(sessionStorage.getItem(KEY) ?? undefined), []);
   useEffect(() => {
     if (students && students.length > 0 && !students.some((s) => s.id === studentId)) setStudentId(students[0].id);
   }, [students, studentId]);

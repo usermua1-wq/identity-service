@@ -6,7 +6,7 @@ import type { Role } from './api/types';
 import { useAuth } from './auth/AuthContext';
 import { RequireAuth } from './auth/RequireAuth';
 import { homePathForRole } from './auth/roles';
-import { AppLayout } from './layouts/AppLayout';
+import { AppLayout, type Page } from './layouts/AppLayout';
 import { AuditLogPage } from './pages/admin/AuditLogPage';
 import { QueryLogsPage } from './pages/admin/QueryLogsPage';
 import { CatalogPage } from './pages/admin/CatalogPage';
@@ -53,24 +53,62 @@ function RootRedirect() {
   return <Navigate to={user ? homePathForRole(user.role) : '/login'} replace />;
 }
 
-const only = (roles: Role[], page: ReactNode) => <RequireAuth roles={roles}>{page}</RequireAuth>;
+const only = (roles: Role[] | undefined, page: ReactNode) => <RequireAuth roles={roles}>{page}</RequireAuth>;
 
 /**
  * Detail screens. Opened from another screen of the app, they show in a wide popup over that screen, which stays
  * as it was (filters, page) and comes back when the popup closes. Opened directly (a pasted link, a reload) they
  * show as a full page. The receipt stays a full page so it prints cleanly.
  */
-const DETAIL_ROUTES: { path: string; element: ReactNode }[] = [
-  { path: '/admin/students/:studentId', element: only(['ADMIN'], <StudentDetailPage />) },
-  { path: '/admin/classes/:classId', element: only(['ADMIN'], <ClassDetailPage />) },
-  { path: '/admin/sessions/:sessionId', element: only(['ADMIN'], <SessionDetailPage />) },
-  { path: '/admin/invoices/:invoiceId', element: only(['ADMIN'], <InvoiceDetailPage />) },
-  { path: '/teacher/homework/:homeworkId', element: only(['TEACHER'], <HomeworkDetailView mode="teacher" />) },
-  { path: '/teacher/tests/:testId', element: only(['TEACHER'], <TestDetailView mode="teacher" />) },
-  { path: '/admin/homework/:homeworkId', element: only(['ADMIN'], <HomeworkDetailView mode="admin" />) },
-  { path: '/admin/tests/:testId', element: only(['ADMIN'], <TestDetailView mode="admin" />) },
-  { path: '/teacher/sessions/:sessionId', element: only(['TEACHER'], <TeacherSessionPage />) },
-  { path: '/teacher/classes/:classId', element: only(['TEACHER'], <ClassStudentsPage />) },
+const DETAIL_ROUTES: Page[] = [
+  { path: '/admin/students/:studentId', title: 'Chi tiết học sinh', roles: ['ADMIN'], element: <StudentDetailPage /> },
+  { path: '/admin/classes/:classId', title: 'Chi tiết lớp', roles: ['ADMIN'], element: <ClassDetailPage /> },
+  { path: '/admin/sessions/:sessionId', title: 'Chi tiết buổi học', roles: ['ADMIN'], element: <SessionDetailPage /> },
+  { path: '/admin/invoices/:invoiceId', title: 'Chi tiết phiếu thu', roles: ['ADMIN'], element: <InvoiceDetailPage /> },
+  { path: '/teacher/homework/:homeworkId', title: 'Chi tiết bài tập', roles: ['TEACHER'], element: <HomeworkDetailView mode="teacher" /> },
+  { path: '/teacher/tests/:testId', title: 'Chi tiết bài kiểm tra', roles: ['TEACHER'], element: <TestDetailView mode="teacher" /> },
+  { path: '/admin/homework/:homeworkId', title: 'Chi tiết bài tập', roles: ['ADMIN'], element: <HomeworkDetailView mode="admin" /> },
+  { path: '/admin/tests/:testId', title: 'Chi tiết bài kiểm tra', roles: ['ADMIN'], element: <TestDetailView mode="admin" /> },
+  { path: '/teacher/sessions/:sessionId', title: 'Chi tiết buổi học', roles: ['TEACHER'], element: <TeacherSessionPage /> },
+  { path: '/teacher/classes/:classId', title: 'Chi tiết lớp', roles: ['TEACHER'], element: <ClassStudentsPage /> },
+];
+
+/** Every screen. Each one opens as a tab named after its menu entry, or its title here (see AppLayout). */
+const PAGES: Page[] = [
+  { path: '/change-password', element: <ChangePasswordPage /> },
+  { path: '/profile', element: <ProfilePage /> },
+  { path: '/admin', roles: ['ADMIN'], element: <DashboardPage /> },
+  { path: '/admin/users', roles: ['ADMIN'], element: <UsersPage /> },
+  { path: '/admin/audit-logs', roles: ['ADMIN'], element: <AuditLogPage /> },
+  { path: '/admin/query-logs', roles: ['ADMIN'], element: <QueryLogsPage /> },
+  { path: '/admin/catalog', roles: ['ADMIN'], element: <CatalogPage /> },
+  { path: '/admin/teachers', roles: ['ADMIN'], element: <TeachersPage /> },
+  { path: '/admin/students', roles: ['ADMIN'], element: <StudentsPage /> },
+  { path: '/admin/classes', roles: ['ADMIN'], element: <ClassesPage /> },
+  { path: '/admin/timetable', roles: ['ADMIN'], element: <TimetablePage /> },
+  { path: '/admin/registrations', roles: ['ADMIN'], element: <RegistrationsPage mode="admin" /> },
+  { path: '/teacher/registrations', roles: ['TEACHER'], element: <RegistrationsPage mode="teacher" /> },
+  { path: '/notifications', element: <NotificationsPage /> },
+  { path: '/messages', element: <MessagesPage /> },
+  { path: '/admin/announcements', roles: ['ADMIN'], element: <AnnouncementsPage mode="admin" /> },
+  { path: '/teacher/announcements', roles: ['TEACHER'], element: <AnnouncementsPage mode="teacher" /> },
+  { path: '/admin/settings', roles: ['ADMIN'], element: <SettingsPage /> },
+  { path: '/admin/backups', roles: ['ADMIN'], element: <BackupsPage /> },
+  { path: '/admin/sessions', roles: ['ADMIN'], element: <SessionsPage /> },
+  { path: '/admin/absences', roles: ['ADMIN'], element: <AbsencesPage /> },
+  { path: '/admin/reports', roles: ['ADMIN'], element: <ReportsPage /> },
+  { path: '/admin/invoices', roles: ['ADMIN'], element: <InvoicesPage /> },
+  { path: '/admin/receipts/:paymentId', title: 'Biên lai', roles: ['ADMIN'], element: <ReceiptPage /> },
+  { path: '/admin/debts', roles: ['ADMIN'], element: <DebtsPage /> },
+  { path: '/family/fees', roles: ['FAMILY'], element: <FamilyFeesPage /> },
+  { path: '/family/learning', roles: ['FAMILY'], element: <FamilyLearningPage /> },
+  { path: '/family/homework', roles: ['FAMILY'], element: <FamilyHomeworkPage /> },
+  { path: '/teacher', roles: ['TEACHER'], element: <TeacherSchedulePage /> },
+  { path: '/teacher/classes', roles: ['TEACHER'], element: <MyClassesPage /> },
+  { path: '/family', roles: ['FAMILY'], element: <FamilyHomePage /> },
+  { path: '/family/schedule', roles: ['FAMILY'], element: <FamilySchedulePage /> },
+  { path: '/family/attendance', roles: ['FAMILY'], element: <FamilyAttendancePage /> },
+  ...DETAIL_ROUTES,
 ];
 
 const isDetail = (pathname: string) => DETAIL_ROUTES.some((r) => matchPath(r.path, pathname));
@@ -80,64 +118,29 @@ export function App() {
   const navigate = useNavigate();
   // The last non-detail screen; a detail opened from it shows in a popup over it.
   const lastPage = useRef<Location | null>(null);
-  const detail = isDetail(location.pathname);
+  // A detail opened on its own (a pasted link) is a tab; going back to that tab must not turn it into a popup.
+  const detail = isDetail(location.pathname) && !location.state?.asPage;
   if (!detail) lastPage.current = location;
   const background = detail ? lastPage.current : null;
   const [closed, setClosed] = useState(0);
   const closeDetail = (to: Location) => {
     setClosed((n) => n + 1);
-    navigate(to);
+    navigate(to, { state: to.state });
   };
 
   return (
     <DetailClosedContext.Provider value={closed}>
     <Routes location={background ?? location}>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/" element={<RootRedirect />} />
       <Route
+        path="*"
         element={
           <RequireAuth>
-            <AppLayout />
+            <AppLayout pages={PAGES} fallback={<RootRedirect />} />
           </RequireAuth>
         }
-      >
-        <Route path="/change-password" element={<ChangePasswordPage />} />
-        <Route path="/profile" element={<ProfilePage />} />
-        <Route path="/admin" element={only(['ADMIN'], <DashboardPage />)} />
-        <Route path="/admin/users" element={only(['ADMIN'], <UsersPage />)} />
-        <Route path="/admin/audit-logs" element={only(['ADMIN'], <AuditLogPage />)} />
-        <Route path="/admin/query-logs" element={only(['ADMIN'], <QueryLogsPage />)} />
-        <Route path="/admin/catalog" element={only(['ADMIN'], <CatalogPage />)} />
-        <Route path="/admin/teachers" element={only(['ADMIN'], <TeachersPage />)} />
-        <Route path="/admin/students" element={only(['ADMIN'], <StudentsPage />)} />
-        <Route path="/admin/classes" element={only(['ADMIN'], <ClassesPage />)} />
-        <Route path="/admin/timetable" element={only(['ADMIN'], <TimetablePage />)} />
-        <Route path="/admin/registrations" element={only(['ADMIN'], <RegistrationsPage mode="admin" />)} />
-        <Route path="/teacher/registrations" element={only(['TEACHER'], <RegistrationsPage mode="teacher" />)} />
-        <Route path="/notifications" element={<NotificationsPage />} />
-        <Route path="/messages" element={<MessagesPage />} />
-        <Route path="/admin/announcements" element={only(['ADMIN'], <AnnouncementsPage mode="admin" />)} />
-        <Route path="/teacher/announcements" element={only(['TEACHER'], <AnnouncementsPage mode="teacher" />)} />
-        <Route path="/admin/settings" element={only(['ADMIN'], <SettingsPage />)} />
-        <Route path="/admin/backups" element={only(['ADMIN'], <BackupsPage />)} />
-        <Route path="/admin/sessions" element={only(['ADMIN'], <SessionsPage />)} />
-        <Route path="/admin/absences" element={only(['ADMIN'], <AbsencesPage />)} />
-        <Route path="/admin/reports" element={only(['ADMIN'], <ReportsPage />)} />
-        <Route path="/admin/invoices" element={only(['ADMIN'], <InvoicesPage />)} />
-        <Route path="/admin/receipts/:paymentId" element={only(['ADMIN'], <ReceiptPage />)} />
-        <Route path="/admin/debts" element={only(['ADMIN'], <DebtsPage />)} />
-        <Route path="/family/fees" element={only(['FAMILY'], <FamilyFeesPage />)} />
-        <Route path="/family/learning" element={only(['FAMILY'], <FamilyLearningPage />)} />
-        <Route path="/family/homework" element={only(['FAMILY'], <FamilyHomeworkPage />)} />
-        {DETAIL_ROUTES.map((r) => (
-          <Route key={r.path} path={r.path} element={r.element} />
-        ))}
-        <Route path="/teacher" element={only(['TEACHER'], <TeacherSchedulePage />)} />
-        <Route path="/teacher/classes" element={only(['TEACHER'], <MyClassesPage />)} />
-        <Route path="/family" element={only(['FAMILY'], <FamilyHomePage />)} />
-        <Route path="/family/schedule" element={only(['FAMILY'], <FamilySchedulePage />)} />
-        <Route path="/family/attendance" element={only(['FAMILY'], <FamilyAttendancePage />)} />
-      </Route>
-      <Route path="*" element={<RootRedirect />} />
+      />
     </Routes>
     {background && (
       <Routes>
@@ -145,7 +148,7 @@ export function App() {
           <Route
             key={r.path}
             path={r.path}
-            element={<DetailModal onClose={() => closeDetail(background)}>{r.element}</DetailModal>}
+            element={<DetailModal onClose={() => closeDetail(background)}>{only(r.roles, r.element)}</DetailModal>}
           />
         ))}
       </Routes>

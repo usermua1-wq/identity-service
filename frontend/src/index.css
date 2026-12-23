@@ -28,6 +28,40 @@ code, pre { font-family: var(--font-mono); }
   margin-top: 0;
 }
 
+/* Every table: lines around each record and column, in the color of the Table theme in main.tsx. */
+.ant-table-wrapper .ant-table-container {
+  border: 1px solid #c9d3e0;
+  border-bottom: 0;
+}
+.ant-table-wrapper .ant-table-thead > tr > th:not(:last-child),
+.ant-table-wrapper .ant-table-tbody > tr > td:not(:last-child),
+.ant-table-wrapper .ant-table-summary > tr > td:not(:last-child) {
+  border-inline-end: 1px solid #c9d3e0;
+}
+
+/* Tabs of the open screens: the current one stands out, the others are clearly tabs too. */
+.page-tabs.ant-tabs .ant-tabs-nav::before {
+  border-bottom: 2px solid #1677ff;
+}
+.page-tabs.ant-tabs .ant-tabs-nav .ant-tabs-tab {
+  background: #e3efff;
+  border: 1px solid #a9c9f5;
+  border-bottom: 0;
+}
+.page-tabs.ant-tabs .ant-tabs-nav .ant-tabs-tab:hover {
+  background: #cfe4ff;
+}
+.page-tabs.ant-tabs .ant-tabs-nav .ant-tabs-tab-active,
+.page-tabs.ant-tabs .ant-tabs-nav .ant-tabs-tab-active:hover {
+  background: #1677ff;
+  border-color: #1677ff;
+}
+.page-tabs.ant-tabs .ant-tabs-tab-active .ant-tabs-tab-btn,
+.page-tabs.ant-tabs .ant-tabs-tab-active .ant-tabs-tab-remove {
+  color: #fff;
+  font-weight: 600;
+}
+
 /* Audit log: rows whose value changed. */
 .audit-changed td {
   background: #fffbe6;

@@ -55,9 +55,15 @@ export function SettingsPage() {
   const [form] = Form.useForm<Record<SettingKey, number>>();
   const { data, loading, reload } = useAsync(() => systemApi.settings(), []);
 
+  // The data reloads when the tab is shown again; values typed but not saved stay.
   useEffect(() => {
-    if (data) form.setFieldsValue(Object.fromEntries(data.map((s) => [s.key, s.value])) as Record<SettingKey, number>);
+    const untouched = (data ?? []).filter((s) => !form.isFieldTouched(s.key));
+    form.setFieldsValue(Object.fromEntries(untouched.map((s) => [s.key, s.value])) as Record<SettingKey, number>);
   }, [data, form]);
+  const reloadSaved = (keys: SettingKey[]) => {
+    form.setFields(keys.map((name) => ({ name, touched: false })));
+    return reload();
+  };
 
   const save = async () => {
     const values = await form.validateFields();
@@ -65,7 +71,9 @@ export function SettingsPage() {
       (data ?? []).filter((s) => values[s.key] !== s.value).map((s) => [s.key, values[s.key]]),
     );
     if (Object.keys(changed).length === 0) return;
-    await run(() => systemApi.saveSettings(changed), 'Đã lưu cấu hình, có hiệu lực ngay', reload);
+    await run(() => systemApi.saveSettings(changed), 'Đã lưu cấu hình, có hiệu lực ngay', () =>
+      reloadSaved(Object.keys(changed) as SettingKey[]),
+    );
   };
 
   return (
@@ -126,7 +134,7 @@ export function SettingsPage() {
                         <Button
                           size="small"
                           type="link"
-                          onClick={() => run(() => systemApi.saveSettings({ [s.key]: null }), 'Đã về mặc định', reload)}
+                          onClick={() => run(() => systemApi.saveSettings({ [s.key]: null }), 'Đã về mặc định', () => reloadSaved([s.key]))}
                         >
                           Về mặc định
                         </Button>

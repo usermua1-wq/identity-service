@@ -1,5 +1,5 @@
 import { App, Button, Card, Descriptions, Form, Input, Typography } from 'antd';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../api/errors';
 import { profileApi } from '../api/endpoints';
 import type { ContactInfo } from '../api/types';
@@ -13,8 +13,11 @@ export function ProfilePage() {
   const [form] = Form.useForm<ContactInfo>();
   const [saving, setSaving] = useState(false);
 
+  // Effects run again when the tab is shown; only a changed user refills the form, so typed text stays.
+  const filledFrom = useRef<typeof user>(undefined);
   useEffect(() => {
-    if (user) {
+    if (user && filledFrom.current !== user) {
+      filledFrom.current = user;
       form.setFieldsValue({ fullName: user.fullName ?? '', phone: user.phone ?? '', email: user.email ?? '' });
     }
   }, [user, form]);
