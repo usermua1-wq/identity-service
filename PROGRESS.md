@@ -355,6 +355,24 @@ Người dùng yêu cầu sửa ba vấn đề nêu trong bản đánh giá back
 - Tôi tự quyết: dùng chung `DB_USERNAME`/`DB_PASSWORD` cho hai service; chờ khóa tối đa 10 giây; bỏ ba lớp vá dữ liệu lúc khởi động (database cũ hơn 2026-12-23 phải chạy bản mã nguồn trước đó một lần).
 - Chưa làm: việc trên server (khóa riêng, tài khoản MySQL riêng), mã phiếu/biên lai/học sinh vượt 99.999, thử tải.
 
+## Rà soát test theo 3 vai trò (2026-12-24)
+
+Kết luận: **chưa đủ**. Luồng chính và các tiêu chí nghiệm thu đã có test; còn thiếu chức năng phụ và một số test phạm vi dữ liệu. Mới rà soát, **chưa viết thêm test**. Backend: 218 test, 208 đạt, 0 lỗi, 10 bỏ qua (cần MySQL); độ phủ khoảng 86% dòng, 71% nhánh (JaCoCo chạy tay, không có trong `pom.xml`).
+
+API đã có test chạy thành công: Admin 82/109, giáo viên 20/30, gia đình 13/16, dùng chung 26/31.
+
+1. **Phạm vi dữ liệu và quyền (làm trước).** Code các chỗ này đều đã có kiểm tra, chỉ thiếu test:
+   - Gia đình: xem lịch học, điểm danh, danh sách báo nghỉ của học sinh khác; hủy báo nghỉ của gia đình khác.
+   - Giáo viên: sửa, xóa bài tập và bài kiểm tra của giáo viên khác; sửa đăng ký giờ dạy của người khác.
+   - Mọi vai trò: đánh dấu đã đọc thông báo của người khác.
+   - Quét toàn bộ API `/admin/**` với giáo viên và gia đình (phải 403); hiện chỉ thử một phần.
+2. **Chức năng chưa có test chạy thành công:**
+   - Admin: xóa mức phí, xóa dòng điều chỉnh, nhắc nợ; học lại sau bảo lưu; danh sách, sửa, cho cộng tác lại giáo viên; lọc báo nghỉ; đóng buổi thay giáo viên; sao lưu và tải về.
+   - Giáo viên: sửa, xóa bài tập và bài kiểm tra; xem lại nhận xét tháng; sửa, xóa đăng ký giờ dạy.
+   - Gia đình: xem lịch học, danh sách báo nghỉ, lịch sử đóng tiền.
+   - Các lớp hẹn giờ (`InvoiceJobs`, `BackupJobs`, `SessionJobs`, `AnnouncementJobs`).
+3. **Giao diện:** 21 test frontend chỉ kiểm tra hàm nhỏ; chưa có test mở màn hình thật theo từng vai trò (cần công cụ như Playwright). Điểm danh 20 học sinh dưới 1 phút trên điện thoại vẫn cần thử tay.
+
 ## Chạy thử demo
 
 - Cần có `local-secrets.properties` ở thư mục gốc (chép từ `local-secrets.example.properties` rồi điền).
