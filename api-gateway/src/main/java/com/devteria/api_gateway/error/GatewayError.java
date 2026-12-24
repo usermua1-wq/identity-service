@@ -13,6 +13,8 @@ public enum GatewayError {
     SERVICE_UNAVAILABLE(2002, "Service is unavailable", HttpStatus.SERVICE_UNAVAILABLE),
     GATEWAY_TIMEOUT(2003, "Service took too long to answer", HttpStatus.GATEWAY_TIMEOUT),
     NOT_FOUND(2004, "No such API", HttpStatus.NOT_FOUND),
+    OVERLOADED(2005, "Server is overloaded, try again later", HttpStatus.SERVICE_UNAVAILABLE),
+    BODY_TOO_LARGE(2006, "Request body is too large", HttpStatus.PAYLOAD_TOO_LARGE),
     UNCATEGORIZED(9999, "Uncategorized exception", HttpStatus.INTERNAL_SERVER_ERROR);
 
     private final int code;

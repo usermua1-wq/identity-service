@@ -44,7 +44,7 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
         if (rule == null) {
             return chain.filter(exchange);
         }
-        RateLimiter.Decision decision = limiter.tryAcquire(rule, ClientIp.of(exchange, addressResolver));
+        RateLimiter.Decision decision = limiter.tryAcquire(rule, ClientIp.key(exchange, addressResolver));
         if (decision.allowed()) {
             return chain.filter(exchange);
         }

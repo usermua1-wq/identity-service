@@ -20,6 +20,8 @@ import com.devteria.api_gateway.config.AppGatewayProperties.Rule;
  */
 @Component
 public class RateLimiter {
+    private static final String OVERFLOW = "(overflow)";
+
     /** The answer for one request: allowed, or how many seconds until the next token. */
     public record Decision(boolean allowed, long retryAfterSeconds) {
     }
@@ -56,7 +58,12 @@ public class RateLimiter {
     }
 
     public Decision tryAcquire(Rule rule, String clientIp) {
-        Bucket bucket = buckets.computeIfAbsent(rule.name() + "|" + clientIp, k -> new Bucket(rule.capacity(), clock.millis()));
+        String key = rule.name() + "|" + clientIp;
+        if (buckets.size() >= settings.maxClients() && !buckets.containsKey(key)) {
+            // A flood from very many IPs must not fill the memory: clients not seen before share one bucket.
+            key = rule.name() + "|" + OVERFLOW;
+        }
+        Bucket bucket = buckets.computeIfAbsent(key, k -> new Bucket(rule.capacity(), clock.millis()));
         return bucket.tryTake(rule, clock.millis());
     }
 

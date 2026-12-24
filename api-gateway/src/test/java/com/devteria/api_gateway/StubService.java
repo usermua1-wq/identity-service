@@ -15,7 +15,7 @@ import com.sun.net.httpserver.HttpServer;
 
 /**
  * A fake identity service on a random port: /identity/auth/verify accepts only {@link #GOOD_TOKEN},
- * /identity/slow waits 3 s, everything else answers 200. It remembers every request it got.
+ * any path ending in /slow waits 3 s, everything else answers 200. It remembers every request it got.
  */
 final class StubService {
     static final String GOOD_TOKEN = "good-token";
@@ -60,7 +60,7 @@ final class StubService {
         String answer;
         if (path.equals("/identity/auth/verify")) {
             answer = "{\"code\":1000,\"result\":{\"valid\":" + body.contains("\"" + GOOD_TOKEN + "\"") + "}}";
-        } else if (path.equals("/identity/slow")) {
+        } else if (path.endsWith("/slow")) {
             sleep(3000);
             answer = "{\"code\":1000}";
         } else {

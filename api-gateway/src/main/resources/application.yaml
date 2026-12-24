@@ -1,5 +1,7 @@
 server:
   port: 8888
+  netty:
+    idle-timeout: 30s        # to send a request's headers, and between two requests; then the connection is closed
 
 spring:
   application:
@@ -58,9 +60,22 @@ app:
       - /api/v1/identity/auth/verify
       - /api/v1/identity/auth/logout
       - /api/v1/identity/auth/refresh
+    # Floods the rate limit doesn't see. Second line only: an attack that fills the server's bandwidth has to be
+    # stopped before it gets here (CDN / anti-DDoS service in front).
+    flood:
+      enabled: true
+      max-connections: 2000
+      max-connections-per-client: 200   # per IPv4 or IPv6 /64; off when trusted-proxies > 0 (the proxy must do it)
+      max-in-flight: 150                # requests handled at once; keep below the services' 200 Tomcat threads
+      max-in-flight-per-client: 50      # a whole office can share one IP
+      max-in-flight-public: 40          # login etc. together, so a login flood leaves room for logged-in users
+      max-body-size: 1MB                # the app has no file uploads
+      body-read-timeout: 10s
+      body-total-timeout: 30s
     rate-limit:
       enabled: true
       cleanup-after: 10m
+      max-clients: 100000    # counters kept; when full, new IPs share one counter per rule
       rules:                 # first match wins; limit is per client IP
         - name: login
           paths: [/api/v1/identity/auth/login]

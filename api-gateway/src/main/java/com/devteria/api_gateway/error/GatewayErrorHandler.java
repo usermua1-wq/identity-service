@@ -12,6 +12,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
 
+import com.devteria.api_gateway.filter.BodySizeFilter.BodyTooLargeException;
+
 import reactor.core.publisher.Mono;
 
 /**
@@ -36,6 +38,9 @@ public class GatewayErrorHandler implements ErrorWebExceptionHandler {
             return Mono.error(ex);
         }
         String path = exchange.getRequest().getPath().value();
+        if (hasCause(ex, BodyTooLargeException.class)) {
+            return apiErrors.write(exchange, GatewayError.BODY_TOO_LARGE);
+        }
         if (hasCause(ex, ConnectException.class)) {
             log.warn("Service unavailable for {}: {}", path, ex.getMessage());
             return apiErrors.write(exchange, GatewayError.SERVICE_UNAVAILABLE);

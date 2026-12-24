@@ -199,6 +199,15 @@ Người dùng yêu cầu tạo service API-GATEWAY, tự chọn các chức nă
 - **Cấu trúc thư mục (người dùng chốt ngày 2026-12-21):** mỗi service một thư mục riêng, đủ `pom.xml`, `mvnw`, `src`: `identity-service/` (chuyển từ gốc repo vào, giữ lịch sử git) và `api-gateway/`. `pom.xml` ở gốc chỉ để gom 2 module, nên mở repo trong IntelliJ là thấy đủ 2 module. Gốc repo được dọn gọn (người dùng yêu cầu cùng ngày): không còn Maven wrapper ở gốc (chạy Maven trong thư mục từng service), đặc tả chuyển vào `docs/spec/`, tài liệu cũ vào `docs/legacy/`, `mySql/docker-compose.yml` thành `identity-service/docker-compose.yml`.
 - **Đã chạy thử thật (2026-12-21):** đăng nhập `admin` qua gateway, gọi `/me` có token (200), không token (401 mã 1007), đăng xuất rồi gọi lại (401), `/actuator/health` (UP).
 
+### Chống DDoS (thêm ngoài spec, người dùng yêu cầu ngày 2026-12-24)
+
+Người dùng yêu cầu tự nghiên cứu và chọn chỗ đặt (trước hay sau gateway). Tôi tự quyết các điểm dưới (hãy xem lại):
+
+- **Đặt hai lớp, không tạo service mới.** Lớp chính ở **trước gateway** (CDN / dịch vụ chống DDoS như Cloudflare), vì tấn công làm nghẽn băng thông phải bị chặn trước khi tới máy chủ. Lớp hai ở **trong gateway**, chặn trước khi request xuống các service. Không đặt sau gateway.
+- ✅ **Đã làm trong gateway** (`app.gateway.flood.*`): tối đa 2000 kết nối (200 mỗi IP); gửi header quá 30 giây hoặc gửi body quá chậm thì ngắt; tối đa 150 request xử lý cùng lúc (50 mỗi IP, 40 cho các API công khai như đăng nhập); body tối đa 1 MB; bộ đếm theo IP có trần. Mã lỗi mới 2005 (quá tải), 2006 (dữ liệu quá lớn). Các con số do tôi ước lượng, chưa thử tải.
+- ❌ **Chưa làm, cần khi triển khai:** đưa tên miền qua CDN; chỉ cho CDN gọi vào máy chủ; đóng cổng 8080, 8090 và 3306 với bên ngoài (hai service đang nghe trên mọi địa chỉ mạng, gọi thẳng vào là bỏ qua gateway); đặt `trusted-proxies` đúng số proxy.
+- Không tự khóa IP tạm thời: nhiều người trong trung tâm dùng chung một IP, khóa nhầm là cả trung tâm mất kết nối.
+
 ### Log service (thêm ngoài spec, người dùng yêu cầu ngày 2026-12-21; chi tiết kỹ thuật ở `log-service/TECHNICAL.md`)
 
 Người dùng yêu cầu: ghi lại mọi câu SQL khi hệ thống chạy, viết SQL cho đẹp và ghi `--[tên tham số]` cạnh chỗ truyền tham số; màn tìm kiếm có bộ lọc theo module, tên API và các chi tiết (càng chi tiết càng chính xác); tự nghiên cứu cách đặt tên API và áp dụng cho tìm kiếm; ghi tài liệu kỹ thuật trong `log-service`. Tôi tự quyết các điểm dưới (chưa hỏi người dùng; hãy xem lại):
