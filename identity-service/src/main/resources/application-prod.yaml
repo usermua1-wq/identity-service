@@ -1,0 +1,36 @@
+# Differences on the live server (SPRING_PROFILES_ACTIVE=prod, set in the Dockerfile). Secrets and addresses come
+# from environment variables, see deploy/compose.yml and deploy/.env.example.
+server:
+  shutdown: graceful        # finish running requests before stopping
+
+spring:
+  jpa:
+    show-sql: false         # don't fill the server log with SQL
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: true
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
+
+app:
+  init:
+    admin-password: ${ADMIN_PASSWORD}   # no default here: the app must not start with admin/admin
+  mail:
+    enabled: ${MAIL_ENABLED:false}
+    from: ${MAIL_FROM:no-reply@localhost}
+  backup:
+    mysqldump: ${MYSQLDUMP:mysqldump}
+    directory: ${BACKUP_DIR:/app/backups}
+  fees:
+    bank-name: ${BANK_NAME:}
+    bank-account: ${BANK_ACCOUNT:}
+    bank-holder: ${BANK_HOLDER:}
+  demo-data:
+    enabled: false

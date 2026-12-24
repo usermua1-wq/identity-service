@@ -355,6 +355,15 @@ Người dùng yêu cầu sửa ba vấn đề nêu trong bản đánh giá back
 - Tôi tự quyết: dùng chung `DB_USERNAME`/`DB_PASSWORD` cho hai service; chờ khóa tối đa 10 giây; bỏ ba lớp vá dữ liệu lúc khởi động (database cũ hơn 2026-12-23 phải chạy bản mã nguồn trước đó một lần).
 - Chưa làm: việc trên server (khóa riêng, tài khoản MySQL riêng), mã phiếu/biên lai/học sinh vượt 99.999, thử tải.
 
+## Chuẩn bị deploy lên live (2026-12-24)
+
+Người dùng yêu cầu chuẩn bị sẵn mọi thứ, chưa có VPS hay CI/CD. Hướng dẫn đầy đủ: **`docs/DEPLOY.md`**. Tôi tự quyết các điểm dưới (hãy xem lại):
+
+- Một máy chủ Linux, Docker Compose, Caddy (tự có HTTPS), MySQL 8.4; GitHub Actions để test và đóng gói, deploy chỉ khi bấm tay.
+- ✅ Đã chạy thử bản đóng gói với cấu hình live ngoài container. ❌ Chưa thử image Docker, MySQL 8.4, HTTPS thật, email thật (máy này không có Docker; CI sẽ thử hai mục đầu khi push).
+- Sửa một lỗi chặn: backend ghi cứng CORS `localhost:5173`, lên tên miền thật là không đăng nhập được.
+- **Người dùng cần làm:** cân nhắc chuyển repo GitHub sang riêng tư (đang công khai, file này có mật khẩu admin chạy thử); mua VPS (4 GB RAM) và tên miền; chọn nơi lưu bản sao lưu ngoài máy chủ; tìm hiểu luật về dữ liệu trẻ em.
+
 ## Rà soát test theo 3 vai trò (2026-12-24)
 
 Kết luận: **chưa đủ**. Luồng chính và các tiêu chí nghiệm thu đã có test; còn thiếu chức năng phụ và một số test phạm vi dữ liệu. Mới rà soát, **chưa viết thêm test**. Backend: 218 test, 208 đạt, 0 lỗi, 10 bỏ qua (cần MySQL); độ phủ khoảng 86% dòng, 71% nhánh (JaCoCo chạy tay, không có trong `pom.xml`).
@@ -387,6 +396,6 @@ API đã có test chạy thành công: Admin 82/109, giáo viên 20/30, gia đì
 - MySQL local còn các bảng cũ `user`, `role`, `permission` và bảng nối của chúng, không còn dùng. Có thể xóa tay.
 - `TEST_GUIDE.md`, `*_SUMMARY.md`, `COMPLETION_CHECKLIST.md`, `DOCUMENTATION_INDEX.md` (nay ở `docs/legacy/`) đã lỗi thời.
 - Token chưa tự refresh ở frontend: hết hạn sau 1 giờ thì người dùng phải đăng nhập lại.
-- HTTPS do reverse proxy đảm nhiệm khi triển khai, chưa cấu hình.
+- HTTPS do Caddy đảm nhiệm khi triển khai (`deploy/Caddyfile`), chưa chạy trên tên miền thật.
 - Danh sách điểm danh của buổi đã qua (giai đoạn 3) chỉ dựa vào `heldAt` hiện tại, nên học sinh đã bảo lưu rồi học lại vẫn hiện trong các buổi lúc đang bảo lưu. Tính học phí thì đã dùng lịch sử `enrollment_holds`.
 - Biên lai in từ trình duyệt (chưa xuất PDF hay gửi email). Thanh toán trực tuyến, QR động, hóa đơn điện tử nằm ngoài phạm vi giai đoạn 4.

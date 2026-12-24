@@ -1,0 +1,147 @@
+# The whole system on one server. Guide: docs/DEPLOY.md. Values come from deploy/.env (made by init-env.sh).
+# Only Caddy (web) is reachable from outside. Never add "ports:" to another service: Docker opens published ports
+# past ufw.
+name: tutoring-center
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: "5" }
+
+x-app: &app
+  restart: unless-stopped
+  logging: *logging
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  web:
+    <<: *app
+    image: ${IMAGE_PREFIX}web:${IMAGE_TAG}
+    build: ../frontend
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in deploy/.env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in deploy/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data          # certificates: keep it, or Let's Encrypt's limits can lock you out
+      - caddy-config:/config
+    mem_limit: 128m
+    networks: [front]
+    depends_on:
+      gateway: { condition: service_healthy }
+
+  gateway:
+    <<: *app
+    image: ${IMAGE_PREFIX}gateway:${IMAGE_TAG}
+    build: ../api-gateway
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      IDENTITY_SERVICE_URL: http://identity:8080
+      LOG_SERVICE_URL: http://log:8090
+      # Browsers send Origin on the site's own POSTs too, and the gateway only sees http behind Caddy.
+      CORS_ALLOWED_ORIGINS: https://${DOMAIN}
+    mem_limit: 512m
+    networks: [front, back]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8888/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    depends_on:
+      identity: { condition: service_healthy }
+
+  identity:
+    <<: *app
+    image: ${IMAGE_PREFIX}identity:${IMAGE_TAG}
+    build: ../identity-service
+    environment:
+      TZ: Asia/Ho_Chi_Minh        # business dates and nightly jobs use the server's time zone
+      IDENTITY_DB_URL: jdbc:mysql://mysql:3306/identity_service
+      DB_USERNAME: identity_app
+      DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?}
+      JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:?}
+      LOG_INGEST_KEY: ${LOG_INGEST_KEY:?}
+      LOG_SERVICE_URL: http://log:8090
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
+      BANK_NAME: ${BANK_NAME:-}
+      BANK_ACCOUNT: ${BANK_ACCOUNT:-}
+      BANK_HOLDER: ${BANK_HOLDER:-}
+      MAIL_ENABLED: ${MAIL_ENABLED:-false}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@localhost}
+    volumes:
+      - app-backups:/app/backups
+    mem_limit: 1g
+    networks: [back, outbound]
+    stop_grace_period: 40s
+    healthcheck:                  # a public endpoint that answers 200 "valid: false" for this token
+      test: ["CMD", "curl", "-fsS", "-H", "Content-Type: application/json", "-d", '{"token":"health"}', "http://localhost:8080/identity/auth/verify"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+    depends_on:
+      mysql: { condition: service_healthy }
+
+  log:
+    <<: *app
+    image: ${IMAGE_PREFIX}log:${IMAGE_TAG}
+    build: ../log-service
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      LOG_DB_URL: jdbc:mysql://mysql:3306/log_service
+      DB_USERNAME: log_app
+      DB_PASSWORD: ${LOG_DB_PASSWORD:?}
+      LOG_INGEST_KEY: ${LOG_INGEST_KEY:?}
+      IDENTITY_SERVICE_URL: http://identity:8080
+    mem_limit: 512m
+    networks: [back]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8090/log/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+    depends_on:
+      mysql: { condition: service_healthy }
+
+  mysql:
+    <<: *app
+    image: mysql:8.4
+    command:
+      - --innodb-buffer-pool-size=512M
+      - --performance-schema=OFF              # saves about 200 MB of memory
+      - --binlog-expire-logs-seconds=604800   # 7 days
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?}
+      LOG_DB_PASSWORD: ${LOG_DB_PASSWORD:?}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./mysql/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro   # first start only
+    mem_limit: 1g
+    networks: [back]
+    stop_grace_period: 60s
+    healthcheck:                  # over TCP, which MySQL opens only after the first-start scripts are done
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 120s
+
+networks:
+  front:
+  back:
+    internal: true                # no way out to the internet, and none in
+  outbound:                       # only for the identity service, to reach the mail server
+
+volumes:
+  mysql-data:
+  app-backups:
+  caddy-data:
+  caddy-config:

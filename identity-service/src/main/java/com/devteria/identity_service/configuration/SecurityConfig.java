@@ -16,10 +16,6 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.csrf.CsrfFilter;
-import org.springframework.web.cors.CorsConfiguration;
-import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
-import org.springframework.web.filter.CorsFilter;
 
 @Configuration
 @EnableWebSecurity
@@ -34,10 +30,8 @@ public class SecurityConfig {
     CustomJwtDecoder customJwtDecoder;
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity httpSecurity, CorsFilter corsFilter,
-                                           UserRepository userRepository) throws Exception {
-        // Cấu hình CORS
-        httpSecurity.cors(cors -> {});
+    public SecurityFilterChain filterChain(HttpSecurity httpSecurity, UserRepository userRepository) throws Exception {
+        // Không cấu hình CORS ở đây: API gateway kiểm tra Origin (CORS_ALLOWED_ORIGINS) cho mọi service.
 
         // Lớp 1 của kiểm soát quyền: theo vai trò. Lớp 2 (phạm vi dữ liệu) nằm ở DataScopeService.
         httpSecurity.authorizeHttpRequests(request ->
@@ -64,9 +58,6 @@ public class SecurityConfig {
         // Tắt CSRF vì chúng ta dùng Token, không dùng Session (Stateless)
         httpSecurity.csrf(AbstractHttpConfigurer::disable);
 
-        // Thêm CorsFilter vào security filter chain trước CSRF filter
-        httpSecurity.addFilterBefore(corsFilter, CsrfFilter.class);
-
         return httpSecurity.build();
     }
 
@@ -77,21 +68,5 @@ public class SecurityConfig {
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
         converter.setJwtGrantedAuthoritiesConverter(grantedAuthoritiesConverter);
         return converter;
-    }
-
-    @Bean
-    public CorsFilter corsFilter(){
-        CorsConfiguration config = new CorsConfiguration();
-        config.addAllowedOriginPattern("http://localhost:3000");
-        config.addAllowedOriginPattern("http://localhost:5173"); // Vite dev server
-        config.addAllowedMethod("*");
-        config.addAllowedHeader("*");
-        config.setAllowCredentials(true);
-        config.setMaxAge(3600L);
-        config.addExposedHeader("Authorization");
-        config.addExposedHeader("Content-Type");
-        UrlBasedCorsConfigurationSource urlBasedCorsConfigurationSource = new UrlBasedCorsConfigurationSource();
-        urlBasedCorsConfigurationSource.registerCorsConfiguration("/**", config);
-        return new CorsFilter(urlBasedCorsConfigurationSource);
     }
 }

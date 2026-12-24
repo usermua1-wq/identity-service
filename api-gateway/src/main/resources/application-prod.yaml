@@ -1,0 +1,9 @@
+# Differences on the live server (SPRING_PROFILES_ACTIVE=prod, set in the Dockerfile).
+server:
+  shutdown: graceful
+
+app:
+  gateway:
+    # Always 1: Caddy (deploy/Caddyfile) stands in front and sends exactly one X-Forwarded-For address, the client's,
+    # even with Cloudflare in front of it.
+    trusted-proxies: 1

@@ -1,0 +1,57 @@
+# HTTPS, the frontend's files, and /api to the gateway. Caddy gets and renews the certificate by itself.
+{
+	email {$ACME_EMAIL}
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 60s
+			idle 2m
+		}
+		max_header_size 32KB
+		# With Cloudflare in front, uncomment both lines and list the ranges from https://www.cloudflare.com/ips/
+		# (docs/DEPLOY.md, "Cloudflare"). Without them every visitor would count as one IP.
+		# trusted_proxies static 173.245.48.0/20 ...
+		# client_ip_headers Cf-Connecting-Ip
+	}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy same-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		# The login token is in localStorage, so no script from elsewhere may run. Ant Design needs inline styles;
+		# index.css loads its fonts from Google.
+		Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' data: https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		-Server
+	}
+
+	handle /api/* {
+		reverse_proxy {$GATEWAY:gateway:8888} {
+			# Exactly one address, the real client, whatever the client sent.
+			header_up X-Forwarded-For {client_ip}
+			transport http {
+				keepalive 20s # below the gateway's 30s idle timeout, so a closed connection is never reused
+			}
+		}
+	}
+
+	# File names in /assets carry a hash of the content: cache for good, and 404 when an old one is gone.
+	handle /assets/* {
+		root * {$WEB_ROOT:/srv}
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# Any other path is a screen of the single-page app.
+	handle {
+		root * {$WEB_ROOT:/srv}
+		header Cache-Control no-cache
+		try_files {path} /index.html
+		file_server
+	}
+}

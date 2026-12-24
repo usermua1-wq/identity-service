@@ -1,0 +1,68 @@
+# Every test, on each push and pull request. deploy.yml runs it again before it publishes anything.
+name: CI
+on:
+  push: { branches: [develop, master] }
+  pull_request:
+  workflow_call:
+
+permissions: { contents: read }
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { service: [identity-service, log-service, api-gateway] }
+    defaults: { run: { working-directory: "${{ matrix.service }}" } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21, cache: maven, cache-dependency-path: "${{ matrix.service }}/pom.xml" }
+      - run: ./mvnw -B -ntp test
+
+  # Migrations and concurrent writes on the live MySQL version; skipped in the job above.
+  mysql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.4
+        env: { MYSQL_ROOT_PASSWORD: ci-only }
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1" --health-interval 5s --health-timeout 5s --health-retries 30
+    defaults: { run: { working-directory: identity-service } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21, cache: maven, cache-dependency-path: identity-service/pom.xml }
+      - run: ./mvnw -B -ntp test -Dtest=ConcurrentWritesMySqlTest
+        env: { TEST_MYSQL_HOST: "127.0.0.1:3306", TEST_MYSQL_USERNAME: root, TEST_MYSQL_PASSWORD: ci-only }
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  # The images must build, and deploy/ must be valid.
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./deploy/init-env.sh ci.example.com ci@example.com > /dev/null
+      - run: docker compose -f deploy/compose.yml config --quiet
+      - run: docker run --rm -e DOMAIN=ci.example.com -e ACME_EMAIL=ci@example.com -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
+      - run: IMAGE_TAG=ci docker compose -f deploy/compose.yml build
+      # Everything but Caddy, which would ask Let's Encrypt for a certificate.
+      - run: IMAGE_TAG=ci docker compose -f deploy/compose.yml up -d --wait --wait-timeout 240 mysql log identity gateway
+      - run: docker compose -f deploy/compose.yml logs --tail 60
+        if: failure()

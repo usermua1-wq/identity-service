@@ -406,6 +406,14 @@ class Phase1AcceptanceTest {
         }
 
         @Test
+        @DisplayName("The site's address is not checked here (the API gateway does CORS), so any domain can go live")
+        void originIsLeftToTheGateway() throws Exception {
+            mockMvc.perform(get("/me").header("Origin", "https://trungtam.example")
+                            .header("Authorization", "Bearer " + adminToken))
+                    .andExpect(status().isOk());
+        }
+
+        @Test
         @DisplayName("Sign-up is closed: only an Admin creates accounts")
         void noPublicSignUp() throws Exception {
             mockMvc.perform(post("/users").contentType(MediaType.APPLICATION_JSON)

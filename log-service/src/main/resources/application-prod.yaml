@@ -1,0 +1,3 @@
+# Differences on the live server (SPRING_PROFILES_ACTIVE=prod, set in the Dockerfile).
+server:
+  shutdown: graceful

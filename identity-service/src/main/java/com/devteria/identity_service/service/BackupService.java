@@ -91,7 +91,7 @@ public class BackupService {
         try {
             Files.createDirectories(dir);
             ProcessBuilder pb = new ProcessBuilder(properties.mysqldump(), "--host=" + db.host(), "--port=" + db.port(),
-                    "--user=" + username, "--single-transaction", "--routines", "--triggers",
+                    "--user=" + username, "--single-transaction", "--routines", "--triggers", "--no-tablespaces",
                     "--default-character-set=utf8mb4", "--result-file=" + partial, db.name());
             pb.environment().put("MYSQL_PWD", password == null ? "" : password);
             pb.redirectErrorStream(true);
