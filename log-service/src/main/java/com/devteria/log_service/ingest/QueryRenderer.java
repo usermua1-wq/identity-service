@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 
 import com.devteria.log_service.config.AppLogProperties;
 import com.devteria.log_service.sql.SqlFormatter;
+import com.devteria.log_service.storage.StoredQuery;
 
 /** Formats a statement with its values filled in, hiding the masked ones. */
 @Component

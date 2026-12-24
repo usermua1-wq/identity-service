@@ -1,6 +1,6 @@
 #!/bin/bash
 # Dumps the main database to deploy/backups/db-<time>.sql.gz, keeps the newest BACKUP_KEEP files, and copies them to
-# BACKUP_REMOTE with rclone when that is set. The query log (3 days of data) is not backed up.
+# BACKUP_REMOTE with rclone when that is set. The query log (text files, 3 days) is not backed up.
 set -euo pipefail
 cd "$(dirname "$0")"
 value() { sed -n "s/^$1=//p" .env | tail -1; }

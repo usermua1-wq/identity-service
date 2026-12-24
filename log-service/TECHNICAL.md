@@ -4,7 +4,7 @@ Ghi lại **các câu SQL của từng thao tác người dùng** (tìm kiếm, 
 
 - Mã nguồn: `log-service/` (Maven project riêng, Java 21, Spring Boot 3.3.5, package `com.devteria.log_service`).
 - Cổng **8090**, context path `/log`. Client đi qua gateway: `http://<gateway>:8888/api/v1/log/**`.
-- CSDL: MySQL `log_service` (tự tạo khi chạy lần đầu, `createDatabaseIfNotExist=true`), bảng `request_logs`.
+- Lưu trữ: **file `.txt`** trong `log-service/logs/`, không dùng CSDL (từ 2026-12-24; trước đó là MySQL `log_service`). Xem mục 8.
 - Màn hình: Admin → Hệ thống → **Nhật ký truy vấn** (`/admin/query-logs`, `frontend/src/pages/admin/QueryLogsPage.tsx`).
 
 ## 1. Kiến trúc và luồng ghi
@@ -15,7 +15,7 @@ identity-service                                          log-service (8090)
       │ afterQuery                                              ▼
       ▼                                                      IngestService → QueryRenderer, SqlFormatter, ApiNames
   QueryCaptureListener → QueryLogContext (của request)          ▼
-      │ hết request: QueryLogFilter gom thành 1 RequestEvent  request_logs (MySQL)
+      │ hết request: QueryLogFilter gom thành 1 RequestEvent  logs/queries-*.txt  
       ▼                                                         ▲
   QueryLogBuffer → QueryLogShipper ── HTTP JSON, mỗi 1 s ──►    │
 frontend ──► api-gateway /api/v1/log/** ──► GET /log/queries, /log/queries/{id}, /log/facets
@@ -51,14 +51,15 @@ Không có vòng lặp: log-service không tự ghi câu SQL của chính nó (n
 
 | Package | Lớp |
 | --- | --- |
-| `ingest` | `IngestController` (`POST /internal/queries`), `IngestService` (định dạng rồi lưu), `ParamLiterals` (viết giá trị thành literal MySQL, che giá trị nhạy cảm), `QueryRenderer` (định dạng SQL kèm giá trị), `RequestEvent` (dữ liệu gửi lên), `StoredQuery` (dạng lưu trong JSON), `RetentionJob` (xóa log cũ) |
+| `ingest` | `IngestController` (`POST /internal/queries`), `IngestService` (định dạng rồi lưu), `ParamLiterals` (viết giá trị thành literal MySQL, che giá trị nhạy cảm), `QueryRenderer` (định dạng SQL kèm giá trị), `RequestEvent` (dữ liệu gửi lên), `RetentionJob` (gọi `LogFiles.purge` mỗi giờ) |
+| `storage` | `LogFiles` (ghi, đọc, xóa file), `RequestLog` (thông tin một thao tác), `StoredQuery` (một câu SQL đã lưu) |
 | `sql` | `SqlTokenizer`, `SqlAliases` (thay alias của Hibernate bằng tên bảng), `SqlKeywords`, `ParamNamer`, `SqlFormatter` |
 | `naming` | `ApiNames` (quy ước đặt tên API) |
-| `search` | `QueryLogController`, `QueryLogSearchService`, `QueryLogSpecs` (JPA Specification), `QueryLogFilter`, `QueryLogDTOs` |
+| `search` | `QueryLogController`, `QueryLogSearchService`, `QueryLogMatcher` (so một bản ghi với bộ lọc), `QueryLogFilter`, `QueryLogDTOs` |
 | `security` | `AdminOnlyInterceptor` |
-| `entity`, `repository`, `config`, `error`, `dto` | `RequestLog`, `RequestLogRepository`, `AppLogProperties`, `AppConfig`, `WebConfig`, `ErrorCode`, `GlobalExceptionHandler`, `ApiResponse`, `PageDTO` |
+| `config`, `error`, `dto` | `AppLogProperties`, `AppConfig`, `WebConfig`, `ErrorCode`, `GlobalExceptionHandler`, `ApiResponse`, `PageDTO` |
 
-**Lưu gọn:** `queries_json` giữ SQL có `?` và tham số của từng câu; SQL đẹp được dựng lại khi mở chi tiết. `sql_text` là SQL đẹp của mọi câu, chỉ để tìm kiếm.
+Mỗi lần tìm là đọc lần lượt các file; không có chỉ mục hay bộ nhớ đệm nào phải giữ khớp với file.
 
 ## 2. Quy ước đặt tên API (dùng cho tìm kiếm)
 
@@ -113,7 +114,7 @@ Quy tắc này đã chạy thử trên toàn bộ **183 endpoint** của identit
   - `admin`: mọi API của Admin.
   - `admin.classes`: mọi API về lớp.
   - `admin.classes.close`: đúng một API.
-- Tiền tố chỉ khớp **trọn từng phần**: `admin.class` không khớp `admin.classes.list`. Câu điều kiện là `api_name = :api OR api_name LIKE ':api.%'`.
+- Tiền tố chỉ khớp **trọn từng phần**: `admin.class` không khớp `admin.classes.list`. Quy tắc nằm ở `QueryLogMatcher`.
 - Ô API trên màn hình gợi ý mọi tiền tố có thật (lấy từ `/facets`) và cho biết mỗi tiền tố bao gồm bao nhiêu API. Với tên đầy đủ thì hiện thêm method và pattern.
 - Bấm vào tên API, người dùng, bảng hoặc request ID trong kết quả thì lọc theo giá trị đó. Bấm request ID là cách xem mọi câu của một request.
 
@@ -227,11 +228,11 @@ Bộ lọc của `/queries` (mọi bộ lọc có giá trị đều kết hợp 
 | `httpMethod` | khớp đúng, không phân biệt hoa thường |
 | `statementType` | thao tác có ít nhất một câu loại này |
 | `path` | chứa trong path thật hoặc pattern |
-| `table` | thao tác có câu lệnh nhắc tới bảng này (cột `tables` lưu dạng `,users,classes,`) |
+| `table` | thao tác có câu lệnh nhắc tới bảng này  |
 | `username`, `requestId` | khớp đúng |
 | `minDurationMs` | tổng thời gian SQL ít nhất bấy nhiêu ms |
 | `success` | `true` (mọi câu thành công) / `false` (có câu lỗi) |
-| `text` | chứa trong SQL đẹp (gồm cả giá trị tham số), không phân biệt hoa thường; `%` và `_` được hiểu đúng là ký tự |
+| `text` | chứa trong SQL đẹp (gồm cả giá trị tham số), không phân biệt hoa thường và dấu tiếng Việt |
 
 Lỗi:
 - 1007 (401): thiếu token, hoặc identity từ chối token.
@@ -245,8 +246,8 @@ Lỗi:
 - **Đọc**: `AdminOnlyInterceptor` áp cho mọi đường dẫn trừ `/internal/**`. Interceptor chuyển nguyên header `Authorization` của người gọi tới `GET /identity/me`, nên mọi kiểm tra của identity đều được áp dụng: chữ ký, hết hạn, đã logout, tài khoản bị khóa, bắt đổi mật khẩu. Sau đó chỉ cho qua khi `role == ADMIN`. log-service không giữ khóa ký JWT.
 - **Ghi**: dùng key chung `X-Ingest-Key` (biến môi trường `LOG_INGEST_KEY` hoặc `local-secrets.properties` ở thư mục gốc, không có giá trị mặc định). Phía identity đặt key này ở `app.query-log.ingest-key`.
 - **Gateway** không bao giờ chuyển tiếp `/api/v1/*/internal/**` (`app.gateway.blocked-paths`, `BlockedPathsFilter`, trả 404 mã 2004). Các service gọi nhau trực tiếp trong mạng nội bộ. Khi triển khai, **chỉ mở cổng gateway**, không mở cổng 8090.
-- **Giá trị nhạy cảm**: tham số có tên nằm trong `app.format.masked-params` (mặc định `password_hash`, `password`, `secret`) được thay bằng `***` **trước khi lưu**, cả trong `sql_text` lẫn `queries_json`. Riêng SQL gốc chỉ có dấu `?` nên không chứa giá trị.
-- Log có thể chứa dữ liệu cá nhân (tên, số điện thoại, …). Vì vậy chỉ ADMIN được đọc, và dữ liệu tự xóa sau `retention.days`.
+- **Giá trị nhạy cảm**: tham số có tên nằm trong `app.format.masked-params` (mặc định `password_hash`, `password`, `secret`) được thay bằng `***` **trước khi lưu**, cả trong SQL đẹp lẫn dòng `@queries`. Riêng SQL gốc chỉ có dấu `?` nên không chứa giá trị.
+- Log có thể chứa dữ liệu cá nhân (tên, số điện thoại, …). Vì vậy chỉ ADMIN được đọc, và dữ liệu tự xóa sau `retention.days`. Thư mục `logs/` nằm trong `.gitignore` và `.dockerignore`: **không bao giờ đưa vào Git**. Ai mở được file trên máy chủ thì đọc được log, không qua kiểm tra ADMIN.
 
 ## 7. Cấu hình
 
@@ -255,12 +256,14 @@ log-service (`log-service/src/main/resources/application.yaml`):
 | Khóa | Mặc định | Ý nghĩa |
 | --- | --- | --- |
 | `server.port` | 8090 | |
-| `spring.datasource.*` | `log_service`; đăng nhập bằng `DB_USERNAME`/`DB_PASSWORD` | CSDL riêng, cùng máy chủ MySQL; đổi địa chỉ bằng `LOG_DB_URL`. Bảng do Flyway tạo (`db/migration`), Hibernate chỉ kiểm tra |
+| `app.storage.directory` | `${LOG_DIR:logs}` | thư mục chứa file; đường dẫn tương đối tính từ `log-service/`, kể cả khi chạy từ gốc repo (IntelliJ) |
+| `app.storage.max-file-size` | 10MB | file đầy thì sang file mới |
+| `app.storage.max-total-size` | 200MB | tổng dung lượng; vượt thì xóa file cũ nhất, dù chưa đủ `retention.days` |
 | `app.ingest-key` | `${LOG_INGEST_KEY}` | key chung để ghi |
 | `app.ingest-max-batch` | 1000 | số câu tối đa trong một lần gửi |
 | `app.identity-me-uri` | `${IDENTITY_SERVICE_URL:http://localhost:8080}/identity/me` | dùng để kiểm tra ADMIN |
 | `app.identity-timeout` | 5s | |
-| `app.retention.days` | 3 | xóa câu cũ hơn số ngày này, tính lùi từ thời điểm job chạy (giá trị ≤ 0 được hiểu là 3) |
+| `app.retention.days` | 3 | xóa file có lần ghi cuối cũ hơn số ngày này (giá trị ≤ 0 được hiểu là 3) |
 | `app.retention.cron` | `0 0 * * * *` | lịch chạy job xóa, mặc định mỗi giờ một lần (`-` để tắt) |
 | `app.format.max-value-length` | 300 | cắt giá trị dài trong SQL đẹp |
 | `app.format.masked-params` | `password_hash`, `password`, `secret` | tên tham số bị che |
@@ -284,21 +287,34 @@ Gateway: route `log-service` (`${LOG_SERVICE_URL:http://localhost:8090}`, `Path=
 
 ## 8. Lưu trữ
 
-Bảng `request_logs` có các index:
-- `occurred_at`;
-- (`service`, `api_name`);
-- `request_id`;
-- `username`.
+File text UTF-8 trong `log-service/logs/`, tên `queries-<ngày ghi>-<số thứ tự>.txt`, ví dụ `queries-2026-12-24-0001.txt`. Mở bằng Notepad hay bất kỳ trình soạn thảo nào. Mỗi thao tác là một bản ghi:
 
-Hai cột `sql_text` và `queries_json` khai báo `length = 1_000_000` **không dùng `@Lob`**. Hibernate tạo chúng thành `mediumtext` trên MySQL và `varchar` trên H2. Cột kiểu CLOB thì không dùng được trong `lower(...) LIKE`, mà ô tìm "chứa trong SQL" cần điều này.
+```
+=== 2026-12-24 10:15:00.123 | GET /admin/classes | 200 | admin.classes.list | admin | queries: 1, 3 ms
+@info {"id":1798118576139001,"occurredAt":"2026-12-24T03:15:00.123Z",...}
+    SELECT
+        id
+    FROM classes
+    WHERE closed = FALSE  --[closed]
+@queries [{"sql":"select c1_0.id from classes c1_0 where c1_0.closed=?","params":[...],...}]
+```
 
-Lượng dữ liệu: một bản ghi cho mỗi thao tác. Job `RetentionJob` xóa theo `occurred_at`. Nếu dữ liệu quá nhiều thì giảm `retention.days`, hoặc tắt ghi bằng `app.query-log.enabled: false`.
+- Dòng `===` và phần SQL thụt vào là để người đọc (và cho bộ lọc `text`). `@info` và `@queries` là JSON để màn hình tìm kiếm và dựng lại chi tiết.
+- **Chỉ dòng do service tự viết mới bắt đầu ở cột đầu tiên**; mọi dòng SQL đều thụt 4 ô, nên giá trị người dùng nhập có xuống dòng cũng không giả làm bản ghi được.
+- `id` là thời gian ghi (mili giây × 1000) cộng thêm khi trùng: tăng dần, không trùng sau khi khởi động lại, và vẫn là số nguyên chính xác trong JavaScript.
+- Bản ghi bị cắt ngang (mất điện, đầy ổ) thì bị bỏ qua khi đọc; lần ghi sau tự xuống dòng mới.
+- Có thể xóa tay file, hoặc cả thư mục, khi service đang chạy.
+- Chỉ chạy **một** log-service cho mỗi thư mục.
+
+**Dung lượng:** `LogFiles.purge` chạy mỗi giờ và mỗi khi mở file mới. Nó xóa file có lần ghi cuối cũ hơn `retention.days`, rồi xóa file cũ nhất cho đến khi tổng không quá `max-total-size`. Tổng thực tế có thể vượt khoảng một file (đang ghi). Xóa file là ổ đĩa được trả chỗ ngay.
+
+**Tốc độ:** đo ngày 2026-12-24 trên máy phát triển với 195 MB (70.000 thao tác, mỗi thao tác 3 câu), heap 300 MB: mỗi lần tìm mất 0,9–1,5 giây. Muốn nhanh hơn thì giảm `max-total-size`; tăng lên thì tìm chậm theo tỉ lệ.
 
 ## 9. Chạy và kiểm thử
 
-- Chạy: `cd log-service && ./mvnw spring-boot:run` (cổng 8090; cần MySQL). Thứ tự khi chạy cả hệ thống: identity-service, log-service, api-gateway, frontend. Nếu log-service chưa chạy thì identity vẫn chạy bình thường; các câu SQL trong thời gian đó bị bỏ, kèm một cảnh báo mỗi phút.
+- Chạy: `cd log-service && ./mvnw spring-boot:run` (cổng 8090; không cần MySQL). Thứ tự khi chạy cả hệ thống: identity-service, log-service, api-gateway, frontend. Nếu log-service chưa chạy thì identity vẫn chạy bình thường; các câu SQL trong thời gian đó bị bỏ, kèm một cảnh báo mỗi phút.
 - IntelliJ: `pom.xml` ở gốc có module `log-service`. Run configuration của `LogServiceApplication` phải dùng module `log-service`.
-- Test: `./mvnw test`, chạy trên H2 và không cần identity:
+- Test: `./mvnw test`, file ghi vào thư mục tạm, không cần identity:
   - `SqlAliasesTest`: thay alias bằng tên bảng.
   - `SqlFormatterTest`: dàn dòng, tên tham số, loại câu, bảng.
   - `ApiNamesTest`: quy ước tên.
@@ -306,6 +322,6 @@ Lượng dữ liệu: một bản ghi cho mỗi thao tác. Job `RetentionJob` x�
     - ghi log: key, gom nhiều câu vào một bản ghi, che giá trị, lô quá lớn;
     - tìm kiếm: tiền tố API, các bộ lọc kết hợp, facets, 404;
     - chỉ ADMIN: identity được giả bằng `HttpServer` của JDK;
-    - retention.
+    - file: định dạng, giá trị giả làm bản ghi, bản ghi ghi dở, giới hạn dung lượng, xóa file cũ.
 - Phía identity: `QueryLogCaptureTest` bật capture với H2 riêng (`querylogtest`) và thay chỗ gửi đi bằng một list trong bộ nhớ. Test kiểm tra: một request là một bản ghi; không ghi lời gọi tự động, câu kiểm tra token và câu ngoài request.
 - Phía gateway: `ApiGatewayTest.LogService` kiểm tra route `/api/v1/log/**` và việc chặn `/internal/**`.

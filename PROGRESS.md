@@ -67,6 +67,7 @@ Số test ghi ở các dòng giai đoạn 4 và 5 (199, 209) bị đếm dư. Đ
 - **Chi tiết mở dạng popup (người dùng yêu cầu ngày 2026-12-16):** các trang chi tiết mở từ trong app hiện trong popup rộng (`components/DetailModal`, danh sách `DETAIL_ROUTES` trong `App.tsx`), màn phía sau tải lại khi đóng. Mở thẳng đường dẫn vẫn là trang đầy đủ; biên lai luôn là trang riêng để in.
 - **Mở màn hình theo tab (người dùng yêu cầu ngày 2026-12-23):** mỗi menu mở ra một tab phía trên nội dung (áp dụng cho cả ba vai trò và điện thoại). Bấm menu của màn đã mở thì quay lại tab đó, ở đầu trang; menu dọc luôn hiện khi cuộn. Tôi tự quyết: bấm trên thanh tab thì về đúng vị trí cuộn cũ; tab giữ bộ lọc và nội dung đang nhập, dữ liệu tự tải lại khi quay lại tab; tab cuối cùng không đóng được; tải lại trình duyệt hoặc đăng xuất thì mất các tab; chi tiết vẫn mở bằng popup.
 - **Làm nổi tab và bảng (người dùng yêu cầu ngày 2026-12-23, ảnh `docs/Picture/highlight.png`):** tab đang mở nền xanh chữ trắng, tab khác xanh nhạt có viền; mọi bảng có tiêu đề nền xanh nhạt và viền quanh từng ô. Màu do tôi chọn theo màu xanh chính của Ant Design.
+- **Kiểu tab mới (người dùng yêu cầu ngày 2026-12-24, theo ảnh mẫu):** cạnh phải xiên, tab đang mở nền trắng chữ xanh đậm, tab khác xám, nút đóng tròn. Thay màu tab ở dòng trên; bảng giữ nguyên.
 - **Mọi dropdown gõ để tìm được** (người dùng yêu cầu ngày 2026-12-13): dùng `components/Select`, tìm theo nhãn, không phân biệt hoa thường và dấu. Có test chặn import `Select` thẳng từ antd.
 - **Cấp độ Lớp 6–12 và Đại học** đã thêm vào dữ liệu (người dùng yêu cầu ngày 2026-12-13); "Luyện thi vào 10" đã có nên không thêm bản trùng. Học sinh được gán cấp độ "Lớp N" theo khối ở trường. Danh sách cấp độ sắp theo số tự nhiên ("Lớp 6" trước "Lớp 10").
 - **Lọc danh sách học sinh (2026-12-13):** thêm lọc theo cấp độ, trường (`schoolId`) và năm sinh (`birthYear`). Học sinh không có ngày sinh không khớp năm nào.
@@ -226,6 +227,10 @@ Người dùng yêu cầu: ghi lại mọi câu SQL khi hệ thống chạy, vi�
   - SQL hiển thị dùng tên bảng thật thay cho alias `u1_0` của Hibernate; vẫn xem được câu Hibernate gửi đi. Tôi hiểu "query gốc" theo nghĩa này; chưa làm việc hiện câu JPQL viết trong code.
   - Sửa cột API bị bóp hẹp ở màn Nhật ký truy vấn.
 - **Gom log theo thao tác (người dùng yêu cầu ngày 2026-12-22):** mỗi "session" là một bản ghi, và chỉ lưu câu SQL của thao tác người dùng (tìm kiếm, xem, lưu…). Tôi hiểu "session" là **một lần gọi API**, không phải một phiên đăng nhập. Không còn ghi job, câu lúc khởi động, câu kiểm tra token và lời gọi giao diện tự chạy (`app.query-log.ignored-apis`). Bảng mới `request_logs`; bảng cũ `query_logs` đã xóa ngày 2026-12-22 theo yêu cầu của người dùng. Thay cho các mô tả "ghi mọi câu", tên `job.…`/`startup.…` ở trên.
+- **Lưu log ra file `.txt` thay cho MySQL (người dùng yêu cầu ngày 2026-12-24, vì log làm phồng CSDL):** file nằm ở `log-service/logs/queries-<ngày>-<số>.txt`, đọc được bằng Notepad. Màn Nhật ký truy vấn giữ nguyên, đọc thẳng từ file. Thay cho các mô tả lưu bằng MySQL ở trên. Tôi tự quyết (hãy xem lại):
+  - Tối đa 200 MB tổng cộng (khoảng 70.000 thao tác), 10 MB mỗi file; vượt thì xóa file cũ nhất. Vẫn giữ 3 ngày, nhưng xóa theo cả file.
+  - Thư mục `logs/` không đưa vào Git, vì log có dữ liệu cá nhân.
+  - Log cũ trong MySQL không chuyển sang. Database `log_service` không còn dùng, người dùng đồng ý xóa (2026-12-24). Máy có MySQL chạy trong Docker không có database này; **còn phải xóa trên máy phát triển kia** (`DROP DATABASE log_service;`).
 
 ## Giai đoạn 2: đã làm gì
 
@@ -351,9 +356,10 @@ Người dùng yêu cầu sửa ba vấn đề nêu trong bản đánh giá back
 
 - ✅ **Khóa bí mật** ra khỏi mã nguồn, đã thay khóa ký token. Máy phát triển dùng `local-secrets.properties` (không có trong Git).
 - ✅ **Thao tác đồng thời:** khóa dòng, `@Version`, mã lỗi 1104. Thử trên MySQL: tắt khóa thì 9/10 test hỏng, có khóa thì đạt 10/10.
-- ✅ **Flyway** cho cả hai service. Database local đã lên phiên bản 2, dữ liệu giữ nguyên; bản sao lưu trước khi sửa: `identity-service/backups/before-flyway-2026-12-23-*.sql`.
+- ✅ **Flyway** cho cả hai service (từ 2026-12-24 chỉ còn identity-service; log-service không dùng CSDL nữa). Database local đã lên phiên bản 2, dữ liệu giữ nguyên; bản sao lưu trước khi sửa: `identity-service/backups/before-flyway-2026-12-23-*.sql`.
 - Tôi tự quyết: dùng chung `DB_USERNAME`/`DB_PASSWORD` cho hai service; chờ khóa tối đa 10 giây; bỏ ba lớp vá dữ liệu lúc khởi động (database cũ hơn 2026-12-23 phải chạy bản mã nguồn trước đó một lần).
 - Chưa làm: việc trên server (khóa riêng, tài khoản MySQL riêng), mã phiếu/biên lai/học sinh vượt 99.999, thử tải.
+- Máy dùng MySQL trong Docker (2026-12-24): đã tạo `local-secrets.properties`, sao lưu (`backups/before-flyway-2026-12-24-211803.sql`) rồi lên Flyway phiên bản 2. Theo yêu cầu người dùng, tác vụ Windows "Docker image prune" xóa image rác (không tên, không dùng) mỗi 4 giờ; không đụng container và volume.
 
 ## Chuẩn bị deploy lên live (2026-12-24)
 

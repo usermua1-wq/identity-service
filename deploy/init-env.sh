@@ -10,7 +10,6 @@ sed -e "s|^DOMAIN=.*|DOMAIN=$1|" \
     -e "s|^ACME_EMAIL=.*|ACME_EMAIL=$2|" \
     -e "s|^MYSQL_ROOT_PASSWORD=.*|MYSQL_ROOT_PASSWORD=$(openssl rand -hex 24)|" \
     -e "s|^IDENTITY_DB_PASSWORD=.*|IDENTITY_DB_PASSWORD=$(openssl rand -hex 24)|" \
-    -e "s|^LOG_DB_PASSWORD=.*|LOG_DB_PASSWORD=$(openssl rand -hex 24)|" \
     -e "s|^JWT_SIGNING_KEY=.*|JWT_SIGNING_KEY=$(openssl rand -hex 64)|" \
     -e "s|^LOG_INGEST_KEY=.*|LOG_INGEST_KEY=$(openssl rand -hex 32)|" \
     -e "s|^ADMIN_PASSWORD=.*|ADMIN_PASSWORD=$admin|" .env.example > .env

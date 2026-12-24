@@ -9,6 +9,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.FileTime;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +22,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -27,7 +33,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.devteria.log_service.ingest.RetentionJob;
-import com.devteria.log_service.repository.RequestLogRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
@@ -44,10 +49,16 @@ class LogServiceTest {
     /** Stands in for the identity service's GET /identity/me. */
     static final HttpServer IDENTITY = startIdentity();
 
+    @TempDir
+    static Path logs;
+
     @DynamicPropertySource
     static void identity(DynamicPropertyRegistry registry) {
         registry.add("app.identity-me-uri",
                 () -> "http://localhost:" + IDENTITY.getAddress().getPort() + "/identity/me");
+        registry.add("app.storage.directory", logs::toString);
+        registry.add("app.storage.max-file-size", () -> "20KB");
+        registry.add("app.storage.max-total-size", () -> "100KB");
     }
 
     @AfterAll
@@ -60,16 +71,30 @@ class LogServiceTest {
     @Autowired
     ObjectMapper json;
     @Autowired
-    RequestLogRepository repository;
-    @Autowired
     RetentionJob retentionJob;
 
     @BeforeEach
-    void clean() {
-        repository.deleteAll();
+    void clean() throws IOException {
+        for (Path file : logFiles()) {
+            Files.delete(file);
+        }
     }
 
     // ---- helpers ----
+
+    static List<Path> logFiles() throws IOException {
+        try (var list = Files.list(logs)) {
+            return list.sorted().toList();
+        }
+    }
+
+    static String allText() throws IOException {
+        StringBuilder text = new StringBuilder();
+        for (Path file : logFiles()) {
+            text.append(Files.readString(file));
+        }
+        return text.toString();
+    }
 
     static HttpServer startIdentity() {
         try {
@@ -179,7 +204,7 @@ class LogServiceTest {
             ingest(null, List.of(event(List.of(query("select 1"))))).andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.code").value(3001));
             ingest("nope", List.of(event(List.of(query("select 1"))))).andExpect(status().isUnauthorized());
-            assertThat(repository.count()).isZero();
+            assertThat(logFiles()).isEmpty();
         }
 
         @Test
@@ -217,10 +242,7 @@ class LogServiceTest {
         @Test
         void maskedParamsAreNeverStored() throws Exception {
             seed();
-            assertThat(repository.findAll()).allSatisfy(r -> {
-                assertThat(r.getSqlText()).doesNotContain("$2a$10$secret");
-                assertThat(r.getQueriesJson()).doesNotContain("$2a$10$secret");
-            }).anySatisfy(r -> assertThat(r.getQueriesJson()).contains("***"));
+            assertThat(allText()).contains("password_hash = '***'").doesNotContain("$2a$10$secret");
         }
 
         @Test
@@ -317,15 +339,102 @@ class LogServiceTest {
         }
     }
 
-    @Test
-    void retentionDeletesOldRows() throws Exception {
-        Instant now = Instant.now();
-        ingest(KEY, List.of(
-                event(List.of(query("select 1")), "occurredAt", now.minus(java.time.Duration.ofDays(3).plusMinutes(1)).toString()),
-                event(List.of(query("select 2")), "occurredAt", now.minus(java.time.Duration.ofDays(3).minusMinutes(1)).toString()),
-                event(List.of(query("select 3")), "occurredAt", now.toString())))
-                .andExpect(status().isOk());
-        assertThat(retentionJob.purge()).isEqualTo(1); // older than app.retention.days (3)
-        assertThat(repository.count()).isEqualTo(2);
+    @Nested
+    class TextFiles {
+        @Test
+        void aFolderDeletedByHandIsMadeAgain() throws Exception {
+            Files.delete(logs);
+            assertThat(search("").get("totalElements").asInt()).isZero();
+            Files.delete(logs);
+            seed();
+            assertThat(search("").get("totalElements").asInt()).isEqualTo(3);
+        }
+
+        @Test
+        void aRecordIsReadableText() throws Exception {
+            seed();
+            assertThat(logFiles()).hasSize(1);
+            assertThat(logFiles().get(0).getFileName().toString()).matches("queries-\\d{4}-\\d\\d-\\d\\d-0001\\.txt");
+            assertThat(allText())
+                    .containsPattern("=== 2026-12-21 \\d\\d:00:00\\.000 \\| GET /admin/classes \\| 200 \\| "
+                            + "admin\\.classes\\.list \\| admin \\| queries: 1, 250 ms\n")
+                    .contains("    WHERE username = 'admin'  --[username]\n    ;\n");
+        }
+
+        @Test
+        void aValueCannotPoseAsARecord() throws Exception {
+            String fake = "x\n=== fake\r@info {\"id\":1,\"occurredAt\":\"2026-12-21T08:00:00Z\",\"service\":\"fake\"}\r\n@queries []";
+            ingest(KEY, List.of(event(List.of(query("select id from users where username=?", p("string", fake))),
+                    "httpMethod", "GET", "path", "/a\n=== fake"))).andExpect(status().isOk());
+            JsonNode found = search("");
+            assertThat(found.get("totalElements").asInt()).isEqualTo(1);
+            assertThat(found.get("items").get(0).get("service").asText()).isEqualTo("identity-service");
+            assertThat(search("service=fake").get("totalElements").asInt()).isZero();
+        }
+
+        @Test
+        void vietnameseIsFoundWithOrWithoutAccents() throws Exception {
+            ingest(KEY, List.of(event(List.of(query("select id from students where full_name=?",
+                    p("string", "Nguyễn Văn Đức")))))).andExpect(status().isOk());
+            assertThat(allText()).contains("Nguyễn Văn Đức");
+            assertThat(search("text=nguyen van duc").get("totalElements").asInt()).isEqualTo(1);
+            assertThat(search("text=NGUYỄN").get("totalElements").asInt()).isEqualTo(1);
+        }
+
+        @Test
+        void aRecordCutOffByACrashIsSkippedAndTheNextOneIsKept() throws Exception {
+            seed();
+            Files.writeString(logFiles().get(0), "=== half\n@info {\"id\":5,\"occurredAt\":\"2026-12-2", StandardOpenOption.APPEND);
+            ingest(KEY, List.of(event(List.of(query("select 1")), "requestId", "after"))).andExpect(status().isOk());
+            assertThat(search("").get("totalElements").asInt()).isEqualTo(4);
+            assertThat(search("requestId=after").get("totalElements").asInt()).isEqualTo(1);
+        }
+
+        @Test
+        void pagesAreNewestFirst() throws Exception {
+            for (int i = 0; i < 5; i++) {
+                ingest(KEY, List.of(event(List.of(query("select 1")), "requestId", "r" + i,
+                        "occurredAt", "2026-12-21T08:00:0" + i + "Z"))).andExpect(status().isOk());
+            }
+            JsonNode page = search("page=1&size=2");
+            assertThat(page.get("items").findValuesAsText("requestId")).containsExactly("r2", "r1");
+            assertThat(page.get("totalElements").asInt()).isEqualTo(5);
+            assertThat(page.get("totalPages").asInt()).isEqualTo(3);
+            assertThat(search("page=2&size=2").get("items").findValuesAsText("requestId")).containsExactly("r0");
+            assertThat(search("page=9&size=2").get("items")).isEmpty();
+        }
+
+        @Test
+        void theFilesNeverGrowPastTheLimit() throws Exception {
+            String value = "v".repeat(2000);
+            for (int i = 0; i < 100; i++) {
+                ingest(KEY, List.of(event(List.of(query("select id from users where username=?", p("string", value))),
+                        "requestId", "r" + i))).andExpect(status().isOk());
+            }
+            long total = 0;
+            for (Path file : logFiles()) {
+                assertThat(Files.size(file)).isLessThan(25 * 1024);
+                total += Files.size(file);
+            }
+            assertThat(logFiles().size()).isGreaterThan(2);
+            assertThat(total).isLessThan((100 + 25) * 1024); // the limit plus the file being written
+            assertThat(search("requestId=r99").get("totalElements").asInt()).isEqualTo(1);
+            assertThat(search("requestId=r0").get("totalElements").asInt()).isZero(); // the oldest went first
+        }
+
+        @Test
+        void filesOlderThanTheRetentionAreDeleted() throws Exception {
+            seed();
+            Path recent = logFiles().get(0);
+            Path old = logs.resolve("queries-2020-01-01-0001.txt");
+            Files.copy(recent, old);
+            Path other = Files.writeString(logs.resolve("notes.txt"), "mine");
+            Instant now = Instant.now();
+            Files.setLastModifiedTime(recent, FileTime.from(now.minus(Duration.ofDays(3).minusMinutes(1))));
+            Files.setLastModifiedTime(old, FileTime.from(now.minus(Duration.ofDays(3).plusMinutes(1))));
+            Files.setLastModifiedTime(other, FileTime.from(now.minus(Duration.ofDays(30))));
+            assertThat(retentionJob.purge()).isEqualTo(1); // app.retention.days (3)
+            assertThat(logFiles()).containsExactlyInAnyOrder(recent, other); // only its own files
+        }
     }
 }

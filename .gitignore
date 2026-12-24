@@ -38,5 +38,8 @@ local-secrets.properties
 # Phase 6 database backups
 backups/
 
+# Query log text files (they hold personal data)
+/log-service/logs/
+
 # Live server settings and secrets
 deploy/.env

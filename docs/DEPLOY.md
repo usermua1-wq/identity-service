@@ -8,7 +8,7 @@ Cả hệ thống chạy trên **một máy chủ Linux** bằng Docker Compose:
 
 ```
 Trình duyệt ──HTTPS──> web (Caddy) ──/api──> gateway ──> identity ──> mysql
- (80, 443)             file giao diện                └─> log ───────> mysql
+ (80, 443)             file giao diện                └─> log ───────> file txt
 ```
 
 | Thành phần | Vai trò | Bộ nhớ tối đa |
@@ -16,8 +16,8 @@ Trình duyệt ──HTTPS──> web (Caddy) ──/api──> gateway ──> 
 | `web` | Caddy: tự xin và gia hạn chứng chỉ HTTPS, trả file giao diện, chuyển `/api` vào gateway | 128 MB |
 | `gateway` | Kiểm tra token, giới hạn tần suất, chống flood | 512 MB |
 | `identity` | Nghiệp vụ chính, các job hằng đêm | 1 GB |
-| `log` | Nhật ký truy vấn | 512 MB |
-| `mysql` | MySQL 8.4, hai database, mỗi service một tài khoản riêng | 1 GB |
+| `log` | Nhật ký truy vấn, ghi ra file `.txt` trong volume `query-logs` (tối đa khoảng 200 MB, giữ 3 ngày) | 512 MB |
+| `mysql` | MySQL 8.4, một database, tài khoản riêng cho `identity` | 1 GB |
 
 Chỉ `web` mở cổng ra ngoài. Các service khác và MySQL nằm trong mạng nội bộ của Docker.
 
@@ -169,6 +169,7 @@ Máy chủ mất hẳn: cài máy mới (mục 3), chép `.env` cũ vào, `./dep
 | Bộ nhớ, ổ đĩa | `docker stats --no-stream`, `df -h` |
 | Dọn image cũ | `docker image prune -a --filter "until=720h"` (giữ được bản đang chạy) |
 | Vào database | `docker compose exec mysql mysql -uidentity_app -p identity_service` |
+| Xem file nhật ký truy vấn | `docker compose exec log ls -lh logs` |
 
 - Đăng ký một dịch vụ báo web chết (UptimeRobot, Better Stack…), theo dõi `https://tenmien.vn/api/v1/identity/me`: **trả 401 là đang chạy tốt**. Trang chủ không phản ánh được backend.
 - Service tự khởi động lại khi lỗi hoặc khi máy chủ khởi động lại. Docker không tự khởi động lại service chỉ vì nó báo `unhealthy`.
@@ -176,7 +177,7 @@ Máy chủ mất hẳn: cài máy mới (mục 3), chép `.env` cũ vào, `./dep
 
 ## 9. Bảo mật và Cloudflare
 
-Đã có sẵn: HTTPS và HSTS, Content-Security-Policy, khóa riêng cho từng môi trường, mỗi service một tài khoản MySQL chỉ thấy database của mình, container không chạy bằng root (trừ Caddy và MySQL chính thức), gateway chống flood (xem `PROGRESS.md`, "Chống DDoS").
+Đã có sẵn: HTTPS và HSTS, Content-Security-Policy, khóa riêng cho từng môi trường, `identity` dùng tài khoản MySQL chỉ thấy database của mình, container không chạy bằng root (trừ Caddy và MySQL chính thức), gateway chống flood (xem `PROGRESS.md`, "Chống DDoS").
 
 ### Cloudflare
 
@@ -197,6 +198,7 @@ Máy phát triển không có Docker, nên ngày 2026-12-24 đã chạy **bản 
 - ✅ Qua HTTPS: đăng nhập, đổi mật khẩu, ghi dữ liệu, sao lưu, nhật ký truy vấn; trang mở bằng Chrome không có lỗi.
 - ✅ Header `X-Forwarded-For` giả bị bỏ; `/internal/**` và `/actuator` không lộ ra ngoài; Origin lạ bị chặn.
 - ✅ `backup.sh`, `restore.sh`, `deploy.sh` với lệnh `docker` giả lập; `compose.yml`, `Caddyfile` và hai workflow qua được công cụ kiểm tra.
+- ❌ Từ 2026-12-24, sau lần thử này, `log` đổi từ MySQL sang file `.txt`; bản đóng gói mới chưa thử trong Docker.
 - ❌ **Chưa thử:** build và chạy image Docker, MySQL 8.4, xin chứng chỉ thật, gửi email thật, workflow deploy, tải nhiều người dùng. CI sẽ kiểm tra hai mục đầu ở lần push đầu tiên: **xem CI xanh rồi hãy mua máy chủ.**
 
 **Lỗi đã phát hiện và sửa nhờ lần thử này:** `identity-service` ghi cứng CORS cho `localhost:5173`, nên trên tên miền thật mọi lệnh đăng nhập sẽ bị 403. Ngoài ra nút Sao lưu nay chạy được với tài khoản MySQL ít quyền (`--no-tablespaces`).

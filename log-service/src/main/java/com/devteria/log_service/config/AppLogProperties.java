@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.util.List;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.util.unit.DataSize;
 
 /**
  * Settings under {@code app.*}.
@@ -19,6 +20,7 @@ public record AppLogProperties(
         int ingestMaxBatch,
         String identityMeUri,
         Duration identityTimeout,
+        Storage storage,
         Retention retention,
         Format format) {
 
@@ -28,11 +30,31 @@ public record AppLogProperties(
         }
         ingestMaxBatch = ingestMaxBatch <= 0 ? 1000 : ingestMaxBatch;
         identityTimeout = identityTimeout == null ? Duration.ofSeconds(5) : identityTimeout;
+        storage = storage == null ? new Storage(null, null, null) : storage;
         retention = retention == null ? new Retention(3, null) : retention;
         format = format == null ? new Format(300, List.of()) : format;
     }
 
-    /** Queries older than {@code days} are deleted by the job at {@code cron}. */
+    /**
+     * Text files the log is kept in.
+     *
+     * @param directory    folder; a relative one is inside log-service/
+     * @param maxFileSize  a fuller file is followed by a new one
+     * @param maxTotalSize all files together; the oldest are deleted beyond it
+     */
+    public record Storage(String directory, DataSize maxFileSize, DataSize maxTotalSize) {
+        public Storage {
+            directory = directory == null || directory.isBlank() ? "logs" : directory;
+            maxFileSize = positive(maxFileSize, 10);
+            maxTotalSize = positive(maxTotalSize, 200);
+        }
+
+        private static DataSize positive(DataSize size, long defaultMegabytes) {
+            return size == null || size.toBytes() <= 0 ? DataSize.ofMegabytes(defaultMegabytes) : size;
+        }
+    }
+
+    /** Files last written more than {@code days} ago are deleted by the job at {@code cron}. */
     public record Retention(int days, String cron) {
         public Retention {
             days = days <= 0 ? 3 : days; // a missing value must not mean "delete everything"

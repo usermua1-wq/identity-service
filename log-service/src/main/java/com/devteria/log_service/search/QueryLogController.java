@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.devteria.log_service.dto.ApiResponse;
 import com.devteria.log_service.dto.PageDTO;
+import com.devteria.log_service.storage.RequestLog;
 
 /** Search screens (ADMIN only, checked by {@code AdminOnlyInterceptor}). Through the gateway: /api/v1/log/... */
 @RestController
@@ -18,7 +19,7 @@ public class QueryLogController {
     }
 
     @GetMapping("/queries")
-    ApiResponse<PageDTO<QueryLogDTOs.Summary>> search(QueryLogFilter filter,
+    ApiResponse<PageDTO<RequestLog>> search(QueryLogFilter filter,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "50") int size) {
         return ApiResponse.ok(searchService.search(filter, page, size));
     }

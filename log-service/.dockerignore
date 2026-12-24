@@ -4,3 +4,4 @@ backups/
 *.iml
 docker-compose.yml
 Dockerfile
+logs/

@@ -39,27 +39,90 @@ code, pre { font-family: var(--font-mono); }
   border-inline-end: 1px solid #c9d3e0;
 }
 
-/* Tabs of the open screens: the current one stands out, the others are clearly tabs too. */
+/*
+ * Tabs of the open screens: a straight left edge and a slanted right one. The current tab is white with blue text,
+ * the others grey. ::before draws the left part of the shape and ::after, skewed, the right part.
+ */
+.page-tabs.ant-tabs {
+  --tab-line: #d4d4d4;
+  --tab-slant: 33deg;
+}
+.page-tabs.ant-tabs .ant-tabs-nav {
+  background: #fff;
+  border-top: 2px solid #1a5dad;
+}
 .page-tabs.ant-tabs .ant-tabs-nav::before {
-  border-bottom: 2px solid #1677ff;
+  border-bottom: 1px solid var(--tab-line);
 }
 .page-tabs.ant-tabs .ant-tabs-nav .ant-tabs-tab {
-  background: #e3efff;
-  border: 1px solid #a9c9f5;
-  border-bottom: 0;
+  --tab-fill: #ebebeb;
+  isolation: isolate;
+  margin: 0;
+  padding: 7px 34px 7px 20px;
+  background: none;
+  border: 0;
+}
+.page-tabs.ant-tabs .ant-tabs-nav .ant-tabs-tab + .ant-tabs-tab {
+  margin-inline-start: -9px; /* over the foot of the slanted edge before it */
+}
+.page-tabs.ant-tabs .ant-tabs-nav .ant-tabs-tab::before,
+.page-tabs.ant-tabs .ant-tabs-nav .ant-tabs-tab::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  bottom: 0;
+  background: var(--tab-fill);
+  border: 0 solid var(--tab-line);
+  transition: background 0.2s;
+}
+.page-tabs.ant-tabs .ant-tabs-nav .ant-tabs-tab::before {
+  left: 0;
+  right: 40%;
+  border-width: 1px 0 0 1px;
+}
+.page-tabs.ant-tabs .ant-tabs-nav .ant-tabs-tab::after {
+  right: 0;
+  width: 50%;
+  border-width: 1px 1px 0 0;
+  transform: skewX(var(--tab-slant));
+  transform-origin: bottom;
 }
 .page-tabs.ant-tabs .ant-tabs-nav .ant-tabs-tab:hover {
-  background: #cfe4ff;
+  --tab-fill: #dfe7f1;
 }
 .page-tabs.ant-tabs .ant-tabs-nav .ant-tabs-tab-active,
 .page-tabs.ant-tabs .ant-tabs-nav .ant-tabs-tab-active:hover {
-  background: #1677ff;
-  border-color: #1677ff;
+  --tab-fill: #fff;
+  z-index: 1;
 }
-.page-tabs.ant-tabs .ant-tabs-tab-active .ant-tabs-tab-btn,
-.page-tabs.ant-tabs .ant-tabs-tab-active .ant-tabs-tab-remove {
+.page-tabs.ant-tabs .ant-tabs-tab .ant-tabs-tab-btn {
+  color: #6b6b6b;
+  font-size: 15px;
+  font-weight: 700;
+}
+.page-tabs.ant-tabs .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn {
+  color: #1a5dad;
+}
+.page-tabs.ant-tabs .ant-tabs-tab .ant-tabs-tab-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin: 0 0 0 12px;
+  padding: 0;
+  border-radius: 50%;
+  background: #b3b3b3;
   color: #fff;
-  font-weight: 600;
+  font-size: 9px;
+}
+.page-tabs.ant-tabs .ant-tabs-tab .ant-tabs-tab-remove svg {
+  stroke: currentColor;
+  stroke-width: 90; /* a bolder cross */
+}
+.page-tabs.ant-tabs .ant-tabs-tab .ant-tabs-tab-remove:hover {
+  background: #c0392b;
 }
 
 /* Audit log: rows whose value changed. */

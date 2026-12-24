@@ -10,7 +10,7 @@ RUN mvn -B -q package -DskipTests
 FROM eclipse-temurin:21-jre-noble
 # curl is for the health check in deploy/compose.yml
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/* \
-    && useradd --system --uid 10001 app
+    && useradd --system --uid 10001 app && mkdir -p /app/logs && chown app /app/logs
 WORKDIR /app
 COPY --from=build /src/target/*.jar app.jar
 USER app
