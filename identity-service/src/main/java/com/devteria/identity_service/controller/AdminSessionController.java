@@ -4,7 +4,6 @@ import com.devteria.identity_service.dto.request.*;
 import com.devteria.identity_service.dto.response.*;
 import com.devteria.identity_service.enums.AbsenceStatus;
 import com.devteria.identity_service.service.AbsenceService;
-import com.devteria.identity_service.service.ReportService;
 import com.devteria.identity_service.service.SessionService;
 import jakarta.validation.Valid;
 import lombok.AccessLevel;
@@ -15,7 +14,6 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
-import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
 
@@ -27,7 +25,6 @@ import java.util.Map;
 public class AdminSessionController {
     SessionService sessionService;
     AbsenceService absenceService;
-    ReportService reportService;
 
     @GetMapping("/sessions")
     ApiResponse<List<SessionDTO>> getSessions(
@@ -106,20 +103,6 @@ public class AdminSessionController {
     @DeleteMapping("/absence-notices/{id}/makeup")
     ApiResponse<AbsenceDTO> removeMakeup(@PathVariable String id) {
         return ok(absenceService.removeMakeup(id));
-    }
-
-    @GetMapping("/reports/attendance")
-    ApiResponse<AttendanceReportDTO> attendanceReport(
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-            @RequestParam(required = false) String classId) {
-        return ok(reportService.attendance(from, to, classId));
-    }
-
-    /** month: "yyyy-MM". */
-    @GetMapping("/reports/teaching")
-    ApiResponse<TeachingReportDTO> teachingReport(@RequestParam @DateTimeFormat(pattern = "yyyy-MM") YearMonth month) {
-        return ok(reportService.teaching(month));
     }
 
     private static <T> ApiResponse<T> ok(T result) {

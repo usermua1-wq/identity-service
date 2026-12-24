@@ -1,4 +1,4 @@
-import { api, unwrap } from './client';
+import { api, reportHttp, unwrap } from './client';
 import type {
   Announcement,
   AnnouncementDetail,
@@ -299,13 +299,14 @@ export const absencesApi = {
 
 export const reportsApi = {
   attendance: (from: string, to: string, classId?: string) =>
-    unwrap<AttendanceReport>(api.get('/admin/reports/attendance', { params: { from, to, classId } })),
-  teaching: (month: string) => unwrap<TeachingReport>(api.get('/admin/reports/teaching', { params: { month } })),
-  classes: () => unwrap<ClassOccupancyReport>(api.get('/admin/reports/classes')),
-  students: (month: string) => unwrap<StudentFlowReport>(api.get('/admin/reports/students', { params: { month } })),
+    unwrap<AttendanceReport>(reportHttp.get('/attendance', { params: { from, to, classId } })),
+  teaching: (month: string) => unwrap<TeachingReport>(reportHttp.get('/teaching', { params: { month } })),
+  classes: () => unwrap<ClassOccupancyReport>(reportHttp.get('/classes')),
+  students: (month: string) => unwrap<StudentFlowReport>(reportHttp.get('/students', { params: { month } })),
+  revenue: (month: string) => unwrap<RevenueReport>(reportHttp.get('/revenue', { params: { month } })),
   /** AD-12: downloads the report as .xlsx (classes, students, attendance, revenue, debts, teaching). */
   exportExcel: (type: string, params: Record<string, string | undefined>) =>
-    download(`/admin/reports/${type}/export`, params),
+    download(`/${type}/export`, params, reportHttp),
 };
 
 export const notificationsApi = {
@@ -335,7 +336,6 @@ export const feesApi = {
   receipt: (paymentId: string) => unwrap<Payment>(api.get(`/admin/payments/${paymentId}`)),
   debts: (params: { period?: string; classId?: string }) => unwrap<DebtReport>(api.get('/admin/debts', { params })),
   remind: (invoiceIds?: string[]) => unwrap<{ reminded: number }>(api.post('/admin/debts/remind', { invoiceIds })),
-  revenue: (month: string) => unwrap<RevenueReport>(api.get('/admin/reports/revenue', { params: { month } })),
 };
 
 export const familyFeesApi = {
@@ -397,8 +397,8 @@ export const familyLearningApi = {
 };
 
 /** Downloads a file answer (Excel, backup) with the token, under the server's file name. */
-export async function download(url: string, params?: Record<string, string | undefined>) {
-  const response = await api.get(url, { params, responseType: 'blob' });
+export async function download(url: string, params?: Record<string, string | undefined>, client = api) {
+  const response = await client.get(url, { params, responseType: 'blob' });
   const disposition = String(response.headers['content-disposition'] ?? '');
   const name =
     /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1] ?? /filename="?([^";]+)"?/i.exec(disposition)?.[1] ?? 'download';

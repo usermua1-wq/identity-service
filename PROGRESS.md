@@ -370,6 +370,23 @@ Người dùng yêu cầu chuẩn bị sẵn mọi thứ, chưa có VPS hay CI/C
 - Sửa một lỗi chặn: backend ghi cứng CORS `localhost:5173`, lên tên miền thật là không đăng nhập được.
 - **Người dùng cần làm:** cân nhắc chuyển repo GitHub sang riêng tư (đang công khai, file này có mật khẩu admin chạy thử); mua VPS (4 GB RAM) và tên miền; chọn nơi lưu bản sao lưu ngoài máy chủ; tìm hiểu luật về dữ liệu trẻ em.
 
+## Tách service báo cáo và tài chính (người dùng yêu cầu ngày 2026-12-24, kế hoạch đã duyệt, nhánh `split-services`)
+
+| Bước | Trạng thái |
+| --- | --- |
+| 1. `report-service` (cổng 8091, không có database) | ✅ Xong 2026-12-24. 9 test mới; 5 báo cáo giống hệt bản cũ trên dữ liệu máy này (dữ liệu ít: 1 lớp, chưa có phiếu thu) |
+| 2. `finance-service` (cổng 8092, database riêng `finance_service`) | Chưa làm. Chuyển mức phí, phiếu thu, thanh toán, công nợ, nhắc nợ, trang Học phí của gia đình; chuyển dữ liệu cũ và đối chiếu số phiếu, tổng tiền; bảng cũ giữ lại. Lớp, buổi học, bảo lưu, thông báo, nhật ký vẫn ở identity-service |
+| 3. Thanh toán | Chưa làm. MoMo, Vietcombank (VietQR), màn "Chờ đối chiếu" |
+
+Quyết định:
+
+- **Database riêng** cho finance-service (người dùng chọn).
+- **Vietcombank:** tài khoản cá nhân. Web tự tạo mã VietQR cho từng phiếu (có sẵn số tiền và nội dung) thay cho ảnh QR upload. Phiếu tự chuyển "đã đóng" nhờ một dịch vụ theo dõi tài khoản gọi vào web (Casso hoặc SePay; người dùng chưa chọn, cần hỏi phí và điều kiện); khi chưa có thì Admin xác nhận tay. Sai nội dung hoặc thừa tiền → "Chờ đối chiếu"; thiếu tiền → đóng một phần.
+- **MoMo:** người dùng chưa trả lời có tài khoản MoMo Business hay chưa; làm với môi trường thử (sandbox). Chỉ ghi đã đóng khi MoMo xác nhận về server với chữ ký đúng.
+- Một giao dịch báo nhiều lần chỉ được ghi một lần.
+- MoMo, Casso, SePay cần gọi được vào web qua HTTPS công khai nên chỉ tự động sau khi deploy.
+- Máy phát triển còn lại cần thêm dòng `INTERNAL_API_KEY=` (từ 32 ký tự) vào `local-secrets.properties`.
+
 ## Rà soát test theo 3 vai trò (2026-12-24)
 
 Kết luận: **chưa đủ**. Luồng chính và các tiêu chí nghiệm thu đã có test; còn thiếu chức năng phụ và một số test phạm vi dữ liệu. Mới rà soát, **chưa viết thêm test**. Backend: 218 test, 208 đạt, 0 lỗi, 10 bỏ qua (cần MySQL); độ phủ khoảng 86% dòng, 71% nhánh (JaCoCo chạy tay, không có trong `pom.xml`).

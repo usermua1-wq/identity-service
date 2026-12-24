@@ -26,6 +26,8 @@ spring:
     refreshable-duration: 7200
 
 app:
+  internal:
+    key: test-service-key-0123456789abcdef
   security:
     max-failed-logins: 5
     lock-duration: 15m

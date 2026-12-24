@@ -1,10 +1,6 @@
 package com.devteria.identity_service;
 import com.devteria.identity_service.service.AnnouncementService;
 import com.devteria.identity_service.service.InvoiceOverdueTask;
-import org.apache.poi.ss.usermodel.Sheet;
-import org.apache.poi.ss.usermodel.Workbook;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
-import java.io.ByteArrayInputStream;
 import com.devteria.identity_service.entity.User;
 import com.devteria.identity_service.enums.Role;
 import com.devteria.identity_service.enums.UserStatus;
@@ -425,7 +421,7 @@ class Phase6AcceptanceTest {
 
     // ---------------------------------------------------------------------------------------------
     @Nested
-    @DisplayName("5. Revenue and debt reports match phase 4; the Excel files open")
+    @DisplayName("5. Revenue and debt reports match phase 4 (the reports themselves: report-service)")
     class Reports {
 
         @Test
@@ -434,7 +430,7 @@ class Phase6AcceptanceTest {
             pay(invoiceOf(an), 500_000);
             long binhPaid = payInFull(binh);
 
-            JsonNode revenue = result(send(get("/admin/reports/revenue").param("month", "2026-12"), adminToken, null));
+            JsonNode revenue = internal("/internal/finance/revenue?month=2026-12");
             JsonNode debts = result(send(get("/admin/debts"), adminToken, null));
             long billed = invoiceRepository.findAll().stream().mapToLong(i -> i.getAmountDue()).sum();
             assertThat(revenue.at("/billed").asLong()).isEqualTo(billed);
@@ -442,50 +438,41 @@ class Phase6AcceptanceTest {
             assertThat(debts.at("/total").asLong()).isEqualTo(billed - 500_000 - binhPaid);
             assertThat(revenue.at("/outstanding").asLong()).isEqualTo(debts.at("/total").asLong());
 
-            try (Workbook book = xlsx("revenue", Map.of("month", "2026-12"))) {
-                Sheet s = book.getSheet("Doanh thu");
-                assertThat((long) s.getRow(1).getCell(1).getNumericCellValue()).isEqualTo(billed);
-                assertThat((long) s.getRow(2).getCell(1).getNumericCellValue()).isEqualTo(500_000 + binhPaid);
-                assertThat((long) s.getRow(3).getCell(1).getNumericCellValue()).isEqualTo(debts.at("/total").asLong());
-                assertThat(book.getSheet("Theo lớp").getRow(1).getCell(0).getStringCellValue()).isEqualTo("Toán 9A");
-            }
-            try (Workbook book = xlsx("debts", Map.of())) {
-                Sheet s = book.getSheet("Công nợ");
-                assertThat(s.getLastRowNum()).isEqualTo(2); // header, An, total
-                assertThat(s.getRow(1).getCell(2).getStringCellValue()).isEqualTo("Nguyễn An");
-                assertThat((long) s.getRow(1).getCell(6).getNumericCellValue()).isEqualTo(debts.at("/total").asLong());
-                assertThat((long) s.getRow(2).getCell(6).getNumericCellValue()).isEqualTo(debts.at("/total").asLong());
-            }
-            try (Workbook book = xlsx("classes", Map.of())) {
-                Sheet s = book.getSheet("Sĩ số lớp");
-                assertThat(s.getRow(1).getCell(0).getStringCellValue()).isEqualTo("Lý 9B");
-                assertThat(s.getRow(2).getCell(9).getNumericCellValue()).isEqualTo(18); // Toán 9A: 20 seats, 2 taken
-            }
-            try (Workbook book = xlsx("students", Map.of("month", "2026-12"))) {
-                assertThat(book.getSheet("Học sinh mới").getLastRowNum()).isEqualTo(3);
-            }
-            xlsx("attendance", Map.of("from", "2026-12-01", "to", "2026-12-31")).close();
-            xlsx("teaching", Map.of("month", "2026-12")).close();
+            assertThat(revenue.at("/classes/0/className").asText()).isEqualTo("Toán 9A");
+            assertThat(internal("/internal/finance/debts").at("/total")).isEqualTo(debts.at("/total"));
 
-            JsonNode classes = result(send(get("/admin/reports/classes"), adminToken, null));
-            assertThat(classes.at("/seated").asLong()).isEqualTo(3);
-            assertThat(classes.at("/capacity").asLong()).isEqualTo(40);
+            JsonNode classes = internal("/internal/reports/classes");
+            assertThat(classes).hasSize(2);
+            JsonNode math = StreamSupport.stream(classes.spliterator(), false)
+                    .filter(c -> c.at("/className").asText().equals("Toán 9A")).findFirst().orElseThrow();
+            assertThat(math.at("/active").asInt() + math.at("/trial").asInt()).isEqualTo(2);
+            assertThat(math.at("/maxStudents").asInt()).isEqualTo(20);
+        }
 
-            send(get("/admin/reports/nope/export"), adminToken, null).andExpect(jsonPath("$.code").value(1092));
-            send(get("/admin/reports/revenue/export").param("month", "2026-12"), hoaToken, null)
-                    .andExpect(status().isForbidden());
+        /** report-service reads these with the shared key; no user token opens them, not even the Admin's. */
+        @Test
+        void onlyWithTheServiceKey() throws Exception {
+            for (String path : List.of("reports/classes", "reports/enrollments", "finance/debts")) {
+                send(get("/internal/" + path), adminToken, null).andExpect(jsonPath("$.code").value(1007));
+                mockMvc.perform(get("/internal/" + path)).andExpect(status().isUnauthorized());
+                mockMvc.perform(get("/internal/" + path).header("X-Service-Key", "wrong"))
+                        .andExpect(status().isUnauthorized());
+            }
+            // The key opens nothing else.
+            mockMvc.perform(get("/admin/debts").header("X-Service-Key", "test-service-key-0123456789abcdef"))
+                    .andExpect(status().isUnauthorized());
         }
 
         @Test
         void newAndLeftStudents() throws Exception {
             leave(chi, "2026-12-12");
-            JsonNode flow = result(send(get("/admin/reports/students").param("month", "2026-12"), adminToken, null));
-            assertThat(flow.at("/newStudents")).hasSize(3);
-            assertThat(flow.at("/leftStudents")).hasSize(1);
-            assertThat(flow.at("/leftStudents/0/studentName").asText()).isEqualTo("Lê Chi");
-            assertThat(flow.at("/leftStudents/0/classes").asText()).isEqualTo("Lý 9B");
-            JsonNode january = result(send(get("/admin/reports/students").param("month", "2027-01"), adminToken, null));
-            assertThat(january.at("/newStudents")).isEmpty();
+            JsonNode rows = internal("/internal/reports/enrollments");
+            assertThat(rows).hasSize(3);
+            JsonNode left = StreamSupport.stream(rows.spliterator(), false)
+                    .filter(r -> r.at("/status").asText().equals("LEFT")).findFirst().orElseThrow();
+            assertThat(left.at("/studentName").asText()).isEqualTo("Lê Chi");
+            assertThat(left.at("/className").asText()).isEqualTo("Lý 9B");
+            assertThat(left.at("/leftAt").asText()).isEqualTo("2026-12-12");
         }
     }
 
@@ -603,15 +590,10 @@ class Phase6AcceptanceTest {
                 .findFirst().orElseThrow();
     }
 
-    private Workbook xlsx(String type, Map<String, String> params) throws Exception {
-        MockHttpServletRequestBuilder request = get("/admin/reports/" + type + "/export");
-        params.forEach(request::param);
-        byte[] bytes = send(request, adminToken, null)
-                .andExpect(status().isOk())
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
-                        .string("Content-Disposition", org.hamcrest.Matchers.containsString(".xlsx")))
-                .andReturn().getResponse().getContentAsByteArray();
-        return new XSSFWorkbook(new ByteArrayInputStream(bytes));
+    /** Called by report-service, with the shared key. */
+    private JsonNode internal(String url) throws Exception {
+        return result(mockMvc.perform(get(url).header("X-Service-Key", "test-service-key-0123456789abcdef"))
+                .andExpect(status().isOk()));
     }
 
     record NewTeacher(String id, String username) {

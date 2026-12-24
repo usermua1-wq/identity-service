@@ -121,6 +121,8 @@ const MESSAGES: Record<number, string> = {
   2004: 'Không tìm thấy chức năng này trên máy chủ.',
   2005: 'Máy chủ đang quá tải. Vui lòng thử lại sau ít giây.',
   2006: 'Dữ liệu gửi lên quá lớn.',
+  // Report service (report-service/, ErrorCode)
+  4001: 'Chưa lấy được số liệu báo cáo (một máy chủ không phản hồi). Vui lòng thử lại.',
   // Log service (log-service/, ErrorCode)
   3001: 'Khóa gửi nhật ký không đúng.',
   3002: 'Không kiểm tra được quyền (máy chủ tài khoản không phản hồi). Vui lòng thử lại.',

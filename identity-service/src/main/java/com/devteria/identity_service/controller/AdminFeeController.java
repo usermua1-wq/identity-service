@@ -10,10 +10,8 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.springframework.data.domain.Sort;
-import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
 
@@ -109,12 +107,6 @@ public class AdminFeeController {
     @PostMapping("/debts/remind")
     ApiResponse<Map<String, Integer>> remind(@RequestBody(required = false) RemindRequest request) {
         return ok(Map.of("reminded", invoiceService.remind(request == null ? null : request.invoiceIds())));
-    }
-
-    /** month: "yyyy-MM". */
-    @GetMapping("/reports/revenue")
-    ApiResponse<RevenueReportDTO> revenue(@RequestParam @DateTimeFormat(pattern = "yyyy-MM") YearMonth month) {
-        return ok(invoiceService.revenue(month));
     }
 
     private static <T> ApiResponse<T> ok(T result) {

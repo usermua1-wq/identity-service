@@ -53,6 +53,9 @@ function onError(error: { response?: { data?: unknown }; config?: { url?: string
 /** Identity service: everything but the query logs. */
 export const api = createClient('/api/v1/identity');
 
+/** Report service: AD-12 reports and Excel files (ADMIN). */
+export const reportHttp = createClient('/api/v1/report');
+
 /** Log service: query log search (ADMIN). */
 export const logHttp = createClient('/api/v1/log');
 

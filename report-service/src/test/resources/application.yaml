@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: report-service-test
+
+app:
+  service-key: test-service-key-0123456789abcdef
+  identity-uri: http://localhost:1/identity
+  finance-uri: http://localhost:1/identity/internal/finance
+  connect-timeout: 1s
+  read-timeout: 5s
+
+logging:
+  level:
+    root: WARN

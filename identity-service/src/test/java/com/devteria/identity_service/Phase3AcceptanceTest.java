@@ -567,16 +567,14 @@ class Phase3AcceptanceTest {
                     .andExpect(jsonPath("$.code").value(1052));
             // 12-23 is held but not closed: not counted.
 
-            JsonNode report = result(send(get("/admin/reports/teaching?month=2026-12"), adminToken, null)
-                    .andExpect(status().isOk()));
+            JsonNode report = internal("/internal/reports/teaching?month=2026-12");
             Map<String, Integer> done = new HashMap<>();
-            report.at("/teachers").forEach(r -> done.put(r.at("/teacherId").asText(), r.at("/doneSessions").asInt()));
+            report.forEach(r -> done.put(r.at("/teacherId").asText(), r.at("/doneSessions").asInt()));
             assertThat(done).containsEntry(owner.id, 2).containsEntry(sub.id, 1);
             assertThat(done.values().stream().mapToLong(Integer::longValue).sum())
                     .isEqualTo(sessionRepository.findAll().stream().filter(s -> s.getStatus().name().equals("DONE")).count());
-            send(get("/admin/reports/teaching?month=2027-01"), adminToken, null)
-                    .andExpect(jsonPath("$.result.teachers[0].doneSessions").value(0));
-            send(get("/admin/reports/teaching?month=2026-12"), ownerToken, null).andExpect(status().isForbidden());
+            assertThat(internal("/internal/reports/teaching?month=2027-01").at("/0/doneSessions").asInt()).isZero();
+            send(get("/internal/reports/teaching?month=2026-12"), adminToken, null).andExpect(status().isUnauthorized());
         }
 
         @Test
@@ -592,9 +590,11 @@ class Phase3AcceptanceTest {
                     Map.of("items", List.of(Map.of("studentId", an, "status", "PRESENT"),
                             Map.of("studentId", binh, "status", "ABSENT_UNNOTIFIED"))))
                     .andExpect(status().isOk());
-            JsonNode report = result(send(get("/admin/reports/attendance?from=2026-12-01&to=2026-12-31"), adminToken, null));
-            assertThat(report.at("/classes/0/counts/rate").asDouble()).isEqualTo(50.0);
-            assertThat(report.at("/students")).hasSize(2);
+            JsonNode report = internal("/internal/reports/attendance?from=2026-12-01&to=2026-12-31");
+            assertThat(report).hasSize(2).allMatch(r -> r.at("/count").asInt() == 1);
+            assertThat(report.findValuesAsText("studentId")).containsExactlyInAnyOrder(an, binh);
+            assertThat(report.findValuesAsText("status")).containsExactlyInAnyOrder("PRESENT", "ABSENT_UNNOTIFIED");
+            assertThat(internal("/internal/reports/attendance?from=2026-12-01&to=2026-12-31&classId=other")).isEmpty();
         }
     }
 
@@ -641,6 +641,12 @@ class Phase3AcceptanceTest {
     }
 
     // ----- helpers -----
+
+    /** Called by report-service, with the shared key. */
+    private JsonNode internal(String url) throws Exception {
+        return result(mockMvc.perform(get(url).header("X-Service-Key", "test-service-key-0123456789abcdef"))
+                .andExpect(status().isOk()));
+    }
 
     record NewTeacher(String id, String username) {
     }

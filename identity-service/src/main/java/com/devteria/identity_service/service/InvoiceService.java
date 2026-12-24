@@ -255,6 +255,7 @@ public class InvoiceService {
     // ----- Debts and reminders -----
 
     /** Students who still owe, by their newest invoice; filter by its month and by class. */
+    @PreAuthorize("hasAnyRole('ADMIN', 'SERVICE')")
     @Transactional(readOnly = true)
     public DebtReportDTO debts(String period, String classId) {
         List<InvoiceDTO> items = invoiceRepository.findAll(debtFilter(period, classId),
@@ -284,6 +285,8 @@ public class InvoiceService {
 
     // ----- Reports (AD-12) -----
 
+    /** For report-service. */
+    @PreAuthorize("hasRole('SERVICE')")
     @Transactional(readOnly = true)
     public RevenueReportDTO revenue(YearMonth month) {
         List<RevenueReportDTO.ClassRow> classes = invoiceLineRepository.sumBilledByClass(month.toString()).stream()

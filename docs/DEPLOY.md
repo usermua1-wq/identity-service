@@ -1,3 +1,4 @@
+| `report` | Báo cáo và xuất Excel, không có dữ liệu riêng | 512 MB |
 # Đưa hệ thống lên live
 
 Tài liệu để nghiên cứu và làm theo khi có máy chủ. Viết ngày 2026-12-24, lúc **chưa có VPS, tên miền hay CI/CD**. Mọi file cấu hình đã có sẵn trong repo; phần còn lại là những việc chỉ bạn làm được (mua máy chủ, tên miền, tạo khóa).
@@ -8,7 +9,8 @@ Cả hệ thống chạy trên **một máy chủ Linux** bằng Docker Compose:
 
 ```
 Trình duyệt ──HTTPS──> web (Caddy) ──/api──> gateway ──> identity ──> mysql
- (80, 443)             file giao diện                └─> log ───────> file txt
+ (80, 443)             file giao diện                ├─> log ───────> file txt
+                                                     └─> report ────> identity
 ```
 
 | Thành phần | Vai trò | Bộ nhớ tối đa |
@@ -44,7 +46,7 @@ Chỉ `web` mở cổng ra ngoài. Các service khác và MySQL nằm trong mạ
 - [ ] **Quyết định repo GitHub công khai hay riêng tư.** Repo đang **công khai**. `PROGRESS.md` ghi mật khẩu admin chạy thử, và lịch sử Git còn khóa cũ. Nên chuyển sang riêng tư: GitHub → Settings → General → Danger Zone → Change visibility.
 - [ ] **Không dùng lại mật khẩu hay khóa nào của máy phát triển** cho bản live. `init-env.sh` đã tạo khóa mới hoàn toàn; chỉ cần đừng đặt lại `Admin@12345`.
 - [ ] **Tên miền** (`.vn` cần giấy tờ, `.com` thì không).
-- [ ] **Máy chủ (VPS):** Ubuntu 24.04, **2 vCPU, 4 GB RAM, ổ 40 GB trở lên**. Tổng giới hạn bộ nhớ của các container là khoảng 3,1 GB, nên 2 GB RAM là không đủ. Ưu tiên máy đặt tại Việt Nam hoặc Singapore để truy cập nhanh, và nhà cung cấp có snapshot. Chọn CPU x86-64: workflow chỉ đóng gói cho loại này.
+- [ ] **Máy chủ (VPS):** Ubuntu 24.04, **2 vCPU, 8 GB RAM, ổ 40 GB trở lên**. Tổng giới hạn bộ nhớ của các container là khoảng 3,6 GB và sẽ thêm `finance-service`, nên 4 GB RAM là không đủ. Ưu tiên máy đặt tại Việt Nam hoặc Singapore để truy cập nhanh, và nhà cung cấp có snapshot. Chọn CPU x86-64: workflow chỉ đóng gói cho loại này.
 - [ ] **Nơi chứa bản sao lưu ngoài máy chủ** (Google Drive, S3, Backblaze…).
 - [ ] **Pháp lý:** hệ thống giữ dữ liệu cá nhân của trẻ em. Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15 có hiệu lực từ 01/01/2026. Cần đọc hoặc hỏi người có chuyên môn về: sự đồng ý của phụ huynh, thời gian lưu, quyền xem và xóa dữ liệu, nghĩa vụ khi lộ dữ liệu, và việc đặt máy chủ hoặc bản sao lưu ở nước ngoài. Tài liệu này không thay thế tư vấn pháp lý.
 

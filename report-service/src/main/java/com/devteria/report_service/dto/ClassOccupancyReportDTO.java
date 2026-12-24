@@ -1,6 +1,6 @@
-package com.devteria.identity_service.dto.response;
+package com.devteria.report_service.dto;
 
-import com.devteria.identity_service.enums.ClassStatus;
+import com.devteria.report_service.source.SourceData.ClassStatus;
 
 import java.util.List;
 

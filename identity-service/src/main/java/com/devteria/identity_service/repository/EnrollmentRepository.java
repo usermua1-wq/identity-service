@@ -66,6 +66,10 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, String> 
     List<Enrollment> findBillable(java.time.LocalDate from, java.time.LocalDate to);
 
     /** AD-12: every enrollment with its student and class, for the new / left students report. */
-    @Query("select e from Enrollment e join fetch e.student join fetch e.clazz")
-    List<Enrollment> findAllWithStudentAndClass();
+    @Query("""
+            select new com.devteria.identity_service.dto.internal.ReportData$EnrollmentRow(
+                s.id, s.code, s.fullName, c.name, e.status, e.joinedAt, e.leftAt)
+            from Enrollment e join e.student s join e.clazz c
+            """)
+    List<com.devteria.identity_service.dto.internal.ReportData.EnrollmentRow> findForReport();
 }

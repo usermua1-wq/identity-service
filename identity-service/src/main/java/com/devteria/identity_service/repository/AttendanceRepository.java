@@ -23,10 +23,21 @@ public interface AttendanceRepository extends JpaRepository<Attendance, String> 
             """)
     List<Attendance> findByStudent(String studentId, LocalDate from, LocalDate to);
 
-    /** AD-12: attendance rows in [from, to], optionally for one class. */
+    /** Attendance rows in [from, to], optionally for one class. */
     @Query("""
             select a from Attendance a join fetch a.session s join fetch s.clazz c join fetch a.student
             where s.date between :from and :to and (:classId is null or c.id = :classId)
             """)
     List<Attendance> findForReport(LocalDate from, LocalDate to, String classId);
+
+    /** AD-12: how often each student got each mark, per class, in [from, to]; optionally for one class. */
+    @Query("""
+            select new com.devteria.identity_service.dto.internal.ReportData$AttendanceRow(
+                c.id, c.name, st.id, st.code, st.fullName, a.status, count(a))
+            from Attendance a join a.session s join s.clazz c join a.student st
+            where s.date between :from and :to and (:classId is null or c.id = :classId)
+            group by c.id, c.name, st.id, st.code, st.fullName, a.status
+            """)
+    List<com.devteria.identity_service.dto.internal.ReportData.AttendanceRow> countForReport(
+            LocalDate from, LocalDate to, String classId);
 }

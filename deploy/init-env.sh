@@ -12,5 +12,6 @@ sed -e "s|^DOMAIN=.*|DOMAIN=$1|" \
     -e "s|^IDENTITY_DB_PASSWORD=.*|IDENTITY_DB_PASSWORD=$(openssl rand -hex 24)|" \
     -e "s|^JWT_SIGNING_KEY=.*|JWT_SIGNING_KEY=$(openssl rand -hex 64)|" \
     -e "s|^LOG_INGEST_KEY=.*|LOG_INGEST_KEY=$(openssl rand -hex 32)|" \
+    -e "s|^INTERNAL_API_KEY=.*|INTERNAL_API_KEY=$(openssl rand -hex 32)|" \
     -e "s|^ADMIN_PASSWORD=.*|ADMIN_PASSWORD=$admin|" .env.example > .env
 echo "deploy/.env written. First login: admin / $admin (must be changed at once)."

@@ -1,4 +1,4 @@
-package com.devteria.identity_service.dto.response;
+package com.devteria.report_service.dto;
 
 import java.util.List;
 

@@ -20,6 +20,7 @@ jobs:
         include:
           - { image: identity, folder: identity-service }
           - { image: log, folder: log-service }
+          - { image: report, folder: report-service }
           - { image: gateway, folder: api-gateway }
           - { image: web, folder: frontend }
     steps:

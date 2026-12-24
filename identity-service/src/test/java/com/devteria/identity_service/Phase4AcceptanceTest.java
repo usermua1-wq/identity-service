@@ -397,7 +397,7 @@ class Phase4AcceptanceTest {
             send(get("/admin/invoices/" + february), adminToken, null)
                     .andExpect(jsonPath("$.result.invoice.status").value("PAID"));
             assertThat(result(send(get("/admin/debts"), adminToken, null)).at("/count").asInt()).isZero();
-            JsonNode revenue = result(send(get("/admin/reports/revenue?month=2027-02"), adminToken, null));
+            JsonNode revenue = internal("/internal/finance/revenue?month=2027-02");
             assertThat(revenue.at("/collected").asLong()).isEqualTo(3_800_000);
             assertThat(revenue.at("/billed").asLong()).isEqualTo(2_400_000);
             assertThat(revenue.at("/outstanding").asLong()).isZero();
@@ -544,6 +544,12 @@ class Phase4AcceptanceTest {
     }
 
     // ----- helpers -----
+
+    /** Called by report-service, with the shared key. */
+    private JsonNode internal(String url) throws Exception {
+        return result(mockMvc.perform(get(url).header("X-Service-Key", "test-service-key-0123456789abcdef"))
+                .andExpect(status().isOk()));
+    }
 
     record NewTeacher(String id, String username) {
     }

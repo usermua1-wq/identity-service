@@ -45,6 +45,8 @@ spring:
   #   properties.mail.smtp.starttls.enable: true
 
 app:
+  internal:
+    key: ${INTERNAL_API_KEY}      # các service khác gửi trong X-Service-Key khi gọi /internal/** (từ 32 ký tự)
   security:
     max-failed-logins: 5      # BR-02: số lần đăng nhập sai liên tiếp trước khi khóa tạm
     lock-duration: 15m        # BR-02: thời gian khóa tạm

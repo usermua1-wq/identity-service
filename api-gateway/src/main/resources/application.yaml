@@ -36,6 +36,13 @@ spring:
             - Path=/api/v1/log/**
           filters:
             - StripPrefix=2
+        # /api/v1/report/** → report service /report/** (AD-12 reports and Excel files, ADMIN only)
+        - id: report-service
+          uri: ${REPORT_SERVICE_URL:http://localhost:8091}
+          predicates:
+            - Path=/api/v1/report/**
+          filters:
+            - StripPrefix=2
 
 management:
   endpoints:

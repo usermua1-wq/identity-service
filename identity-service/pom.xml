@@ -51,11 +51,6 @@
 			<artifactId>spring-boot-starter-mail</artifactId>
 		</dependency>
 		<dependency>
-			<groupId>org.apache.poi</groupId>
-			<artifactId>poi-ooxml</artifactId>
-			<version>5.3.0</version>
-		</dependency>
-		<dependency>
 			<!-- Wraps the DataSource so every SQL statement and its bound values reach querylog.QueryCaptureListener -->
 			<groupId>net.ttddyy</groupId>
 			<artifactId>datasource-proxy</artifactId>

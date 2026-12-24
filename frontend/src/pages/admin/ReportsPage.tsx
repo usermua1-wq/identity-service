@@ -113,7 +113,7 @@ function TeachingReportTab() {
 
 function RevenueReportTab() {
   const [month, setMonth] = useState(() => dayjs().startOf('month'));
-  const { data, loading } = useAsync(() => feesApi.revenue(month.format('YYYY-MM')), [month.valueOf()]);
+  const { data, loading } = useAsync(() => reportsApi.revenue(month.format('YYYY-MM')), [month.valueOf()]);
   return (
     <Space orientation="vertical" size={16} style={{ width: '100%' }}>
       <MonthBar month={month} onChange={setMonth} type="revenue" />

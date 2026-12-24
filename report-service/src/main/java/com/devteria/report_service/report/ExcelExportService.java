@@ -1,14 +1,10 @@
-package com.devteria.identity_service.service;
+package com.devteria.report_service.report;
 
-import com.devteria.identity_service.dto.response.*;
-import com.devteria.identity_service.exception.AppException;
-import com.devteria.identity_service.exception.ErrorCode;
-import lombok.AccessLevel;
-import lombok.RequiredArgsConstructor;
-import lombok.experimental.FieldDefaults;
+import com.devteria.report_service.dto.*;
+import com.devteria.report_service.error.AppException;
+import com.devteria.report_service.error.ErrorCode;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayOutputStream;
@@ -21,17 +17,17 @@ import java.util.List;
 
 /**
  * AD-12 "xuất Excel": each report as an .xlsx built from the same service calls as the screen, so the file matches
- * what the Admin sees. Admin only (teachers only see their own class stats).
+ * what the Admin sees.
  */
 @Service
-@RequiredArgsConstructor
-@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
-@PreAuthorize("hasRole('ADMIN')")
 public class ExcelExportService {
     static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
-    ReportService reportService;
-    InvoiceService invoiceService;
+    private final ReportService reportService;
+
+    public ExcelExportService(ReportService reportService) {
+        this.reportService = reportService;
+    }
 
     public record ExcelFile(String fileName, byte[] content) {
     }
@@ -78,7 +74,7 @@ public class ExcelExportService {
             case "revenue" -> {
                 YearMonth m = required(month);
                 name = "doanh-thu-" + m;
-                RevenueReportDTO r = invoiceService.revenue(m);
+                RevenueReportDTO r = reportService.revenue(m);
                 Sheet s = book.sheet("Doanh thu", "Mục", "Số tiền (đ)");
                 book.row(s, "Học phí tháng " + m.getMonthValue() + "/" + m.getYear(), r.billed());
                 book.row(s, "Đã thu trong tháng", r.collected());
@@ -88,11 +84,11 @@ public class ExcelExportService {
             }
             case "debts" -> {
                 name = "cong-no" + (month != null ? "-" + month : "");
-                DebtReportDTO r = invoiceService.debts(month != null ? month.toString() : null, classId);
+                DebtReportDTO r = reportService.debts(month, classId);
                 Sheet s = book.sheet("Công nợ", "Mã phiếu", "Mã HS", "Học sinh", "Tháng", "Phải đóng (đ)",
                         "Đã đóng (đ)", "Còn nợ (đ)", "Hạn đóng", "Trạng thái");
                 r.items().forEach(i -> book.row(s, i.code(), i.studentCode(), i.studentName(), i.period(), i.amountDue(),
-                        i.paidAmount(), i.remaining(), i.dueDate(), String.valueOf(i.status())));
+                        i.paidAmount(), i.remaining(), i.dueDate(), i.status()));
                 book.row(s, "Tổng", null, r.count() + " phiếu", null, null, null, r.total(), null, null);
             }
             case "teaching" -> {
@@ -122,7 +118,7 @@ public class ExcelExportService {
         return month;
     }
 
-    private static String classStatus(com.devteria.identity_service.enums.ClassStatus status) {
+    private static String classStatus(com.devteria.report_service.source.SourceData.ClassStatus status) {
         return switch (status) {
             case UPCOMING -> "Sắp mở";
             case ACTIVE -> "Đang học";
