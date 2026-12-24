@@ -40,6 +40,7 @@ const MESSAGES: Record<number, string> = {
   1101: 'Ngày bắt đầu không được trước hôm nay.',
   1102: 'Giáo viên đã đăng ký một khung giờ trùng.',
   1103: 'Đăng ký này đã hết hạn, không mở lớp được.',
+  1105: 'Máy chủ học phí không phản hồi nên chưa gửi được cho gia đình còn nợ. Chưa có gì được lưu, vui lòng thử lại sau ít phút.',
   1104: 'Người khác vừa thay đổi dữ liệu này cùng lúc, nên thao tác của bạn chưa được lưu. Tải lại rồi thử lại.',
   1097: 'Học sinh đã có tài khoản gia đình. Bỏ gắn tài khoản hiện tại trước khi gắn tài khoản khác.',
   1023: 'Không tìm thấy phòng học.',
@@ -122,6 +123,7 @@ const MESSAGES: Record<number, string> = {
   2005: 'Máy chủ đang quá tải. Vui lòng thử lại sau ít giây.',
   2006: 'Dữ liệu gửi lên quá lớn.',
   // Report service (report-service/, ErrorCode)
+  5001: 'Máy chủ không phản hồi nên thao tác chưa được thực hiện, chưa có gì thay đổi. Vui lòng thử lại.',
   4001: 'Chưa lấy được số liệu báo cáo (một máy chủ không phản hồi). Vui lòng thử lại.',
   // Log service (log-service/, ErrorCode)
   3001: 'Khóa gửi nhật ký không đúng.',

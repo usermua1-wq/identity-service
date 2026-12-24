@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Clock;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -14,7 +15,7 @@ import static org.mockito.Mockito.mock;
 
 /** AD-13: the database is read from spring.datasource.url; only file names the service makes can be downloaded. */
 class BackupServiceTest {
-    final BackupService service = new BackupService(new AppBackupProperties("mysqldump", "target/bk", 7, "-"),
+    final BackupService service = new BackupService(new AppBackupProperties("mysqldump", "target/bk", 7, List.of("finance_service"), "-"),
             mock(AuditService.class), Clock.systemUTC());
 
     @Test

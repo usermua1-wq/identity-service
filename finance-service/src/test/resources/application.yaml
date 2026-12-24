@@ -1,0 +1,35 @@
+spring:
+  flyway:
+    enabled: false   # H2 tables come from the entities; the migrations are MySQL SQL (see FinanceMySqlTest)
+  application:
+    name: finance-service-test
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+        globally_quoted_identifiers: true
+  datasource:
+    url: jdbc:h2:mem:financetest;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;MODE=MySQL
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+
+app:
+  service-key: test-service-key-0123456789abcdef
+  outbox:
+    automatic: false   # tests deliver by hand
+  fees:
+    generate-cron: "-"
+    overdue-cron: "-"
+    bank-name: "Ngân hàng Test"
+    bank-account: "0123456789"
+    bank-holder: "TRUNG TAM TEST"
+  query-log:
+    enabled: false
+
+logging:
+  level:
+    root: WARN

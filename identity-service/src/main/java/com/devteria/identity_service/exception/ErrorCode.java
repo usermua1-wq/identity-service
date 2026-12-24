@@ -36,6 +36,7 @@ public enum ErrorCode {
     REGISTRATION_IN_PAST(1101, "The registration cannot start in the past", HttpStatus.BAD_REQUEST),
     REGISTRATION_OVERLAP(1102, "The teacher already registered an overlapping time", HttpStatus.BAD_REQUEST),
     CONCURRENT_UPDATE(1104, "Someone else changed this at the same time; reload and try again", HttpStatus.CONFLICT),
+    FINANCE_UNAVAILABLE(1105, "The finance service is unavailable, so nobody was sent anything; try again shortly", HttpStatus.SERVICE_UNAVAILABLE),
     REGISTRATION_EXPIRED(1103, "The registration has already ended", HttpStatus.BAD_REQUEST),
     STUDENT_HAS_ACCOUNT(1097, "The student already has a family account; unlink it first", HttpStatus.BAD_REQUEST),
     SUBJECT_GRADE_MISMATCH(1096, "The subject is not taught at this level's school stage", HttpStatus.BAD_REQUEST),

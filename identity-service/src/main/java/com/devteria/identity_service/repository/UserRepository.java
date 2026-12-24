@@ -12,6 +12,7 @@ import java.util.Optional;
 public interface UserRepository extends JpaRepository<User, String>, JpaSpecificationExecutor<User> {
     boolean existsByUsername(String username);
     boolean existsByRole(Role role);
+    java.util.List<User> findByRole(Role role);
     Optional<User> findByUsername(String username);
 
     /** Phase 6: active accounts of one role, by name (message contacts). */

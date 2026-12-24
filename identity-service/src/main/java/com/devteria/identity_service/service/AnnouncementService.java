@@ -25,6 +25,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -48,22 +49,29 @@ public class AnnouncementService {
     ClassRepository classRepository;
     SubjectRepository subjectRepository;
     TeacherRepository teacherRepository;
-    InvoiceRepository invoiceRepository;
+    FinanceClient financeClient;
     NotificationService notificationService;
     CurrentUserProvider currentUserProvider;
     AuditService auditService;
+    TransactionTemplate transaction;
     Clock clock;
 
     // ----- Sending (Admin and teachers) -----
 
     @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
-    @Transactional
     public AnnouncementDTO create(AnnouncementRequest request) {
         User me = currentUserProvider.getCurrentUser();
         String scopeRef = Texts.trimToNull(request.scopeRef());
         checkScope(me, request.scope(), scopeRef, request.audience());
         Instant now = clock.instant();
         boolean later = request.scheduledAt() != null && request.scheduledAt().isAfter(now);
+        // Asked before the transaction, so that no database connection waits for the other service.
+        List<String> owing = later ? List.of() : studentsOwing(request.scope());
+        return transaction.execute(tx -> create(request, me, scopeRef, now, later, owing));
+    }
+
+    private AnnouncementDTO create(AnnouncementRequest request, User me, String scopeRef, Instant now, boolean later,
+                                   List<String> owing) {
         Announcement a = announcementRepository.save(Announcement.builder()
                 .title(request.title().trim())
                 .content(request.content().trim())
@@ -81,7 +89,7 @@ public class AnnouncementService {
         auditService.record(AuditAction.CREATE, AuditService.ANNOUNCEMENTS_TABLE, a.getId(), null,
                 AnnouncementSnapshot.of(a));
         if (!later) {
-            send(a);
+            send(a, owing);
         }
         return toDto(a, stats(List.of(a.getId())));
     }
@@ -127,12 +135,31 @@ public class AnnouncementService {
         return new AnnouncementDetailDTO(toDto(a, stats(List.of(id))), recipients);
     }
 
-    /** Sends every scheduled announcement whose time has come (the job, every minute). Returns how many. */
-    @Transactional
+    /**
+     * Sends every scheduled announcement whose time has come (the job, every minute). Returns how many. Each on its
+     * own: one that can't go out now (finance-service is down) waits for the next minute without holding up the rest.
+     */
     public int sendDue() {
-        List<Announcement> due = announcementRepository.findDue(clock.instant());
-        due.forEach(this::send);
-        return due.size();
+        int sent = 0;
+        for (Announcement due : announcementRepository.findDue(clock.instant())) {
+            try {
+                List<String> owing = studentsOwing(due.getScope());
+                sent += transaction.execute(tx -> announcementRepository.findById(due.getId())
+                        .filter(a -> a.getStatus() == AnnouncementStatus.SCHEDULED)
+                        .map(a -> {
+                            send(a, owing);
+                            return 1;
+                        }).orElse(0));
+            } catch (RuntimeException e) {
+                log.warn("Announcement {} could not be sent, trying again in a minute: {}", due.getId(), e.getMessage());
+            }
+        }
+        return sent;
+    }
+
+    /** Empty unless the scope needs it. */
+    private List<String> studentsOwing(AnnouncementScope scope) {
+        return scope == AnnouncementScope.DEBTORS ? financeClient.studentIdsOwing() : List.of();
     }
 
     // ----- Receiving (everyone) -----
@@ -196,8 +223,8 @@ public class AnnouncementService {
         }
     }
 
-    /** Who gets it, decided now; never the sender. */
-    List<User> recipientsOf(Announcement a) {
+    /** Who gets it, decided now; never the sender. owing: the students still owing fees, for DEBTORS. */
+    List<User> recipientsOf(Announcement a, List<String> owing) {
         Map<String, User> users = new LinkedHashMap<>();
         switch (a.getScope()) {
             case ALL -> {
@@ -220,9 +247,8 @@ public class AnnouncementService {
                 }
             }
             case DEBTORS -> {
-                List<String> studentIds = invoiceRepository.findStudentIdsOwing();
-                if (!studentIds.isEmpty()) {
-                    accountStudentRepository.findFamiliesOfStudents(studentIds).forEach(u -> users.put(u.getId(), u));
+                if (!owing.isEmpty()) {
+                    accountStudentRepository.findFamiliesOfStudents(owing).forEach(u -> users.put(u.getId(), u));
                 }
             }
         }
@@ -230,8 +256,8 @@ public class AnnouncementService {
         return new ArrayList<>(users.values());
     }
 
-    private void send(Announcement a) {
-        List<User> recipients = recipientsOf(a);
+    private void send(Announcement a, List<String> owing) {
+        List<User> recipients = recipientsOf(a, owing);
         AnnouncementSnapshot before = AnnouncementSnapshot.of(a);
         String preview = a.getContent().length() > 200 ? a.getContent().substring(0, 200) + "…" : a.getContent();
         for (User user : recipients) {

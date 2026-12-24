@@ -26,10 +26,6 @@ public class SystemLock {
     String name;
 
     public enum Name {
-        /** Making the invoices of a month (also their codes PT…): two runs at once would bill students twice. */
-        INVOICE_RUN,
-        /** The next receipt code BL…. */
-        RECEIPT_CODE,
         /** The next student code HS…. */
         STUDENT_CODE
     }

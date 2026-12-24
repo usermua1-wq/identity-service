@@ -295,7 +295,7 @@ Người dùng yêu cầu: ghi lại mọi câu SQL khi hệ thống chạy, vi�
 - **Frontend:**
   - Admin: mức học phí ở chi tiết lớp; Phiếu thu (lập, lọc, phát hành tất cả); chi tiết phiếu (phát hành, thu tiền, thêm điều chỉnh, hủy); biên lai in được; Công nợ (tổng, lọc theo tháng và lớp, nhắc); tab Doanh thu ở Báo cáo; lý do giảm giá khi ghi danh và khi sửa giảm giá.
   - Gia đình: trang Học phí (phiếu theo tháng, chi tiết từng dòng, thông tin chuyển khoản có nút sao chép, lịch sử đóng tiền). Bấm thông báo học phí thì mở trang này.
-- **Kết quả các tiêu chí nghiệm thu** (`Phase4AcceptanceTest`, `FeeCalculatorTest`):
+- **Kết quả các tiêu chí nghiệm thu** (`Phase4AcceptanceTest`, `FeeCalculatorTest`; từ 2026-12-24 nằm ở `finance-service`):
   1. ✅ Học sinh học 2 lớp có đúng 1 phiếu một tháng với 2 dòng; lập lại thì cập nhật phiếu nháp, không tạo phiếu thứ hai; phiếu đã phát hành thì bỏ qua.
   2. ✅ Buổi hủy không bù trước khi lập phiếu thì không tính (12/13 → 1.108.000 đ); hủy sau khi phát hành thì tháng sau có dòng điều chỉnh −92.000 đ; buổi bù cả lớp vẫn tính; học sinh vắng vẫn tính.
   3. ✅ Vào lớp giữa tháng (theo tháng) tính theo tỉ lệ (8/13 → 738.000 đ); học thử không tính; chuyển chính thức giữa tháng thì tháng sau tính bù 7/13; bảo lưu và nghỉ học dừng tính phí.
@@ -375,7 +375,7 @@ Người dùng yêu cầu chuẩn bị sẵn mọi thứ, chưa có VPS hay CI/C
 | Bước | Trạng thái |
 | --- | --- |
 | 1. `report-service` (cổng 8091, không có database) | ✅ Xong 2026-12-24. 9 test mới; 5 báo cáo giống hệt bản cũ trên dữ liệu máy này (dữ liệu ít: 1 lớp, chưa có phiếu thu) |
-| 2. `finance-service` (cổng 8092, database riêng `finance_service`) | Chưa làm. Chuyển mức phí, phiếu thu, thanh toán, công nợ, nhắc nợ, trang Học phí của gia đình; chuyển dữ liệu cũ và đối chiếu số phiếu, tổng tiền; bảng cũ giữ lại. Lớp, buổi học, bảo lưu, thông báo, nhật ký vẫn ở identity-service |
+| 2. `finance-service` (cổng 8092, database riêng `finance_service`) | ✅ Xong phần code 2026-12-24. Đã chuyển mức phí, phiếu thu, thanh toán, công nợ, nhắc nợ, trang Học phí của gia đình. Lớp, buổi học, bảo lưu, cấu hình, thông báo, nhật ký vẫn ở identity-service. **Chưa chuyển dữ liệu thật trên máy người dùng** (cách làm ở dưới) |
 | 3. Thanh toán | Chưa làm. MoMo, Vietcombank (VietQR), màn "Chờ đối chiếu" |
 
 Quyết định:
@@ -386,6 +386,34 @@ Quyết định:
 - Một giao dịch báo nhiều lần chỉ được ghi một lần.
 - MoMo, Casso, SePay cần gọi được vào web qua HTTPS công khai nên chỉ tự động sau khi deploy.
 - Máy phát triển còn lại cần thêm dòng `INTERNAL_API_KEY=` (từ 32 ký tự) vào `local-secrets.properties`.
+
+### Bước 2: kiểm tra và cách nâng cấp
+
+Đã kiểm tra trên MySQL 8.0 tạm với dữ liệu mẫu (16 lớp, 140 lượt ghi danh; có giảm giá, hủy buổi, bảo lưu, nghỉ học, đóng một phần):
+
+- Tạo và phát hành 60 phiếu tháng 12 bằng bản cũ (`6da97d5`), rồi lên bản mới: 60 phiếu, 130 dòng, 60 lần đóng (122.348.000 đ) giống hệt; công nợ và doanh thu giống hệt.
+- Lập và phát hành tháng 1 bằng **cả hai bản** trên cùng dữ liệu: 60 phiếu giống hệt, kể cả bù trừ tháng trước và nợ mang sang.
+- Tắt finance-service: các phần khác vẫn chạy, màn học phí báo lỗi. Mở trên trình duyệt: Phiếu thu, chi tiết, Công nợ, trang lớp, Học phí của gia đình không có lỗi.
+- Chưa thử: image Docker và MySQL 8.4 (CI sẽ thử khi chạy).
+
+**Nâng cấp máy đang có dữ liệu:**
+
+1. Tắt mọi server, nhất là identity-service bản cũ (phiếu thu ghi vào bảng cũ sau khi chép sẽ bị bỏ sót).
+2. Sao lưu: `mysqldump -u <tài khoản> -p --single-transaction --routines --triggers --result-file=truoc-khi-tach-finance.sql identity_service`.
+3. Lấy mã mới. Kiểm tra `local-secrets.properties` có `INTERNAL_API_KEY` (từ 32 ký tự). Tài khoản `DB_USERNAME` phải được tạo database; nếu không, tạo sẵn `finance_service` và cấp quyền.
+4. Chạy identity-service, chờ xong, rồi chạy finance-service. Log phải có 5 dòng `Old fee data copied and checked`; kết quả nằm ở bảng `finance_service.legacy_import`. Lệch số liệu thì nó hoàn tác và không khởi động.
+5. IntelliJ: *Reload All Maven Projects*, thêm run configuration cho `FinanceServiceApplication`.
+
+Quay lại bản cũ: bảng cũ còn nguyên, nhưng phiếu và tiền đóng ghi sau khi nâng cấp chỉ có ở `finance_service`.
+
+Tôi tự quyết ở bước 2 (hãy xem lại):
+
+- finance-service chỉ lưu mã học sinh, lớp; tên luôn hỏi identity-service. Vì vậy **identity-service tắt thì màn học phí cũng không dùng được** (báo lỗi, không đổi dữ liệu).
+- Nhật ký thay đổi và thông báo được lưu cùng lúc với khoản tiền rồi gửi sang identity-service, thường trong một giây; chưa gửi được thì gửi lại, không mất, không trùng.
+- Job lập phiếu và nhắc nợ: identity-service đang tắt thì thử lại mỗi 10 phút trong 2 giờ.
+- Thông báo cho gia đình còn nợ: finance-service tắt thì báo lỗi, không gửi; thông báo hẹn giờ thì chờ phút sau. Mỗi thông báo hẹn giờ gửi riêng, một cái lỗi không chặn cái khác.
+- File sao lưu chứa cả hai database. **Khôi phục bằng `mysql -u root -p < file.sql`, không ghi tên database**; lệnh này ghi đè cả hai.
+- Bảng học phí cũ trong `identity_service` giữ lại, không dùng nữa; xóa bằng một migration sau khi bạn đã yên tâm.
 
 ## Rà soát test theo 3 vai trò (2026-12-24)
 
@@ -409,7 +437,7 @@ API đã có test chạy thành công: Admin 82/109, giáo viên 20/30, gia đì
 
 - Cần có `local-secrets.properties` ở thư mục gốc (chép từ `local-secrets.example.properties` rồi điền).
 
-- Chạy theo thứ tự: backend `cd identity-service && ./mvnw spring-boot:run` (cần MySQL, cổng 8080), log service `cd log-service && ./mvnw spring-boot:run` (cổng 8090, để có Nhật ký truy vấn), API gateway `cd api-gateway && ./mvnw spring-boot:run` (cổng 8888), rồi `cd frontend && npm run dev`, mở http://localhost:5173. Frontend gọi `/api/v1/identity/...` qua gateway; thiếu gateway thì mọi màn báo lỗi kết nối.
+- Chạy theo thứ tự: backend `cd identity-service && ./mvnw spring-boot:run` (cần MySQL, cổng 8080), log service `cd log-service && ./mvnw spring-boot:run` (cổng 8090, để có Nhật ký truy vấn), report service `cd report-service && ./mvnw spring-boot:run` (cổng 8091, báo cáo), finance service `cd finance-service && ./mvnw spring-boot:run` (cổng 8092, học phí; chạy sau backend), API gateway `cd api-gateway && ./mvnw spring-boot:run` (cổng 8888), rồi `cd frontend && npm run dev`, mở http://localhost:5173. Frontend gọi `/api/v1/identity/...` qua gateway; thiếu gateway thì mọi màn báo lỗi kết nối.
 - Vite 8 chỉ cho chạy một dev server cho mỗi dự án. Muốn chạy song song với server đang chạy thì build rồi dùng `GATEWAY_URL=http://localhost:8889 npx vite preview --port 5174`, với một gateway thứ hai chạy kèm `-Dspring-boot.run.arguments=--server.port=8889` và biến môi trường `IDENTITY_SERVICE_URL` trỏ tới backend thứ hai (chạy kèm `-Dspring-boot.run.arguments=--server.port=8081`).
 - Tài khoản: xem bảng **Tài khoản chạy thử** ở đầu file.
 

@@ -2,9 +2,6 @@ package com.devteria.identity_service.controller;
 
 import com.devteria.identity_service.dto.internal.ReportData;
 import com.devteria.identity_service.dto.response.ApiResponse;
-import com.devteria.identity_service.dto.response.DebtReportDTO;
-import com.devteria.identity_service.dto.response.RevenueReportDTO;
-import com.devteria.identity_service.service.InvoiceService;
 import com.devteria.identity_service.service.ReportDataService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -26,7 +23,6 @@ import java.util.List;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class InternalReportController {
     ReportDataService reportDataService;
-    InvoiceService invoiceService;
 
     @GetMapping("/reports/attendance")
     ApiResponse<List<ReportData.AttendanceRow>> attendance(
@@ -49,17 +45,6 @@ public class InternalReportController {
     @GetMapping("/reports/teaching")
     ApiResponse<List<ReportData.TeacherRow>> teaching(@RequestParam @DateTimeFormat(pattern = "yyyy-MM") YearMonth month) {
         return ok(reportDataService.teaching(month));
-    }
-
-    @GetMapping("/finance/revenue")
-    ApiResponse<RevenueReportDTO> revenue(@RequestParam @DateTimeFormat(pattern = "yyyy-MM") YearMonth month) {
-        return ok(invoiceService.revenue(month));
-    }
-
-    @GetMapping("/finance/debts")
-    ApiResponse<DebtReportDTO> debts(@RequestParam(required = false) String period,
-                                     @RequestParam(required = false) String classId) {
-        return ok(invoiceService.debts(period, classId));
     }
 
     private static <T> ApiResponse<T> ok(T result) {

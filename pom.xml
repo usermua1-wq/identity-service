@@ -18,5 +18,6 @@
 		<module>api-gateway</module>
 		<module>log-service</module>
 		<module>report-service</module>
+		<module>finance-service</module>
 	</modules>
 </project>

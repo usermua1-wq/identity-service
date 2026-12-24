@@ -43,6 +43,13 @@ spring:
             - Path=/api/v1/report/**
           filters:
             - StripPrefix=2
+        # /api/v1/finance/** → finance service /finance/** (fee plans, invoices, payments, debts)
+        - id: finance-service
+          uri: ${FINANCE_SERVICE_URL:http://localhost:8092}
+          predicates:
+            - Path=/api/v1/finance/**
+          filters:
+            - StripPrefix=2
 
 management:
   endpoints:

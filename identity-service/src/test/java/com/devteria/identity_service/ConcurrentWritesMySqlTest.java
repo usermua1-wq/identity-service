@@ -57,7 +57,7 @@ class ConcurrentWritesMySqlTest extends ConcurrentWritesTest {
     @DisplayName("An empty database is built by the migrations alone and matches the entities")
     void migrations() {
         assertThat(flyway.info().pending()).isEmpty();
-        assertThat(Arrays.stream(flyway.info().applied()).map(m -> m.getVersion().getVersion())).startsWith("1", "2");
+        assertThat(Arrays.stream(flyway.info().applied()).map(m -> m.getVersion().getVersion())).startsWith("1", "2", "3");
     }
 
     private static String server() {

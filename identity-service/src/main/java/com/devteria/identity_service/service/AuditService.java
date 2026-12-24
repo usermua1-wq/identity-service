@@ -1,5 +1,6 @@
 package com.devteria.identity_service.service;
 
+import com.devteria.identity_service.dto.internal.BillingData;
 import com.devteria.identity_service.dto.response.AuditLogDTO;
 import com.devteria.identity_service.dto.response.PageDTO;
 import com.devteria.identity_service.entity.AuditLog;
@@ -52,9 +53,6 @@ public class AuditService {
     public static final String SESSIONS_TABLE = "sessions";
     public static final String ATTENDANCES_TABLE = "attendances";
     public static final String ABSENCE_NOTICES_TABLE = "absence_notices";
-    public static final String FEE_PLANS_TABLE = "fee_plans";
-    public static final String INVOICES_TABLE = "invoices";
-    public static final String PAYMENTS_TABLE = "payments";
     public static final String COMMENTS_TABLE = "comments";
     public static final String HOMEWORK_TABLE = "homework";
     public static final String HOMEWORK_RESULTS_TABLE = "homework_results";
@@ -85,6 +83,21 @@ public class AuditService {
                 .newValue(toJson(newValue))
                 .ip(currentIp())
                 .createdAt(clock.instant())
+                .build());
+    }
+
+    /** A change made in finance-service, as it reports it (BillingEventService); who and when come from there. */
+    @Transactional
+    public void recordFor(BillingData.Audit a) {
+        auditLogRepository.save(AuditLog.builder()
+                .userId(a.userId())
+                .action(a.action().name())
+                .tableName(a.tableName())
+                .recordId(a.recordId())
+                .oldValue(a.oldValue())
+                .newValue(a.newValue())
+                .ip(a.ip())
+                .createdAt(a.at())
                 .build());
     }
 

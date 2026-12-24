@@ -10,7 +10,8 @@ Cả hệ thống chạy trên **một máy chủ Linux** bằng Docker Compose:
 ```
 Trình duyệt ──HTTPS──> web (Caddy) ──/api──> gateway ──> identity ──> mysql
  (80, 443)             file giao diện                ├─> log ───────> file txt
-                                                     └─> report ────> identity
+                                                     ├─> report ────> identity, finance
+                                                     └─> finance ───> mysql, identity
 ```
 
 | Thành phần | Vai trò | Bộ nhớ tối đa |
@@ -19,7 +20,8 @@ Trình duyệt ──HTTPS──> web (Caddy) ──/api──> gateway ──> 
 | `gateway` | Kiểm tra token, giới hạn tần suất, chống flood | 512 MB |
 | `identity` | Nghiệp vụ chính, các job hằng đêm | 1 GB |
 | `log` | Nhật ký truy vấn, ghi ra file `.txt` trong volume `query-logs` (tối đa khoảng 200 MB, giữ 3 ngày) | 512 MB |
-| `mysql` | MySQL 8.4, một database, tài khoản riêng cho `identity` | 1 GB |
+| `finance` | Mức phí, phiếu thu, thanh toán, công nợ; job lập phiếu và nhắc nợ | 640 MB |
+| `mysql` | MySQL 8.4, hai database `identity_service` và `finance_service`, mỗi cái một tài khoản riêng | 1 GB |
 
 Chỉ `web` mở cổng ra ngoài. Các service khác và MySQL nằm trong mạng nội bộ của Docker.
 
@@ -46,7 +48,7 @@ Chỉ `web` mở cổng ra ngoài. Các service khác và MySQL nằm trong mạ
 - [ ] **Quyết định repo GitHub công khai hay riêng tư.** Repo đang **công khai**. `PROGRESS.md` ghi mật khẩu admin chạy thử, và lịch sử Git còn khóa cũ. Nên chuyển sang riêng tư: GitHub → Settings → General → Danger Zone → Change visibility.
 - [ ] **Không dùng lại mật khẩu hay khóa nào của máy phát triển** cho bản live. `init-env.sh` đã tạo khóa mới hoàn toàn; chỉ cần đừng đặt lại `Admin@12345`.
 - [ ] **Tên miền** (`.vn` cần giấy tờ, `.com` thì không).
-- [ ] **Máy chủ (VPS):** Ubuntu 24.04, **2 vCPU, 8 GB RAM, ổ 40 GB trở lên**. Tổng giới hạn bộ nhớ của các container là khoảng 3,6 GB và sẽ thêm `finance-service`, nên 4 GB RAM là không đủ. Ưu tiên máy đặt tại Việt Nam hoặc Singapore để truy cập nhanh, và nhà cung cấp có snapshot. Chọn CPU x86-64: workflow chỉ đóng gói cho loại này.
+- [ ] **Máy chủ (VPS):** Ubuntu 24.04, **2 vCPU, 8 GB RAM, ổ 40 GB trở lên**. Tổng giới hạn bộ nhớ của các container là khoảng 4,3 GB, nên 4 GB RAM là không đủ. Ưu tiên máy đặt tại Việt Nam hoặc Singapore để truy cập nhanh, và nhà cung cấp có snapshot. Chọn CPU x86-64: workflow chỉ đóng gói cho loại này.
 - [ ] **Nơi chứa bản sao lưu ngoài máy chủ** (Google Drive, S3, Backblaze…).
 - [ ] **Pháp lý:** hệ thống giữ dữ liệu cá nhân của trẻ em. Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15 có hiệu lực từ 01/01/2026. Cần đọc hoặc hỏi người có chuyên môn về: sự đồng ý của phụ huynh, thời gian lưu, quyền xem và xóa dữ liệu, nghĩa vụ khi lộ dữ liệu, và việc đặt máy chủ hoặc bản sao lưu ở nước ngoài. Tài liệu này không thay thế tư vấn pháp lý.
 
@@ -110,11 +112,11 @@ GitHub build sẵn image, máy chủ chỉ tải về. Xem mục 5.
 - [ ] Nhập danh mục (môn, cấp độ, phòng, trường), rồi giáo viên, học sinh.
 - [ ] Đặt lịch sao lưu (mục 7) và theo dõi (mục 8).
 
-Database live bắt đầu **trống**. Muốn mang dữ liệu từ máy phát triển lên: sao lưu trên máy đó bằng màn Sao lưu, chép file vào `deploy/` rồi chạy `./restore.sh backup-....sql`. Khi đó mật khẩu admin là mật khẩu cũ, **phải đổi ngay**.
+Database live bắt đầu **trống**. Muốn mang dữ liệu từ máy phát triển lên: sao lưu trên máy đó bằng màn Sao lưu, chép file vào `deploy/` rồi chạy `./restore.sh backup-....sql`. File phải có đủ hai database, tức là sao lưu sau khi máy đó đã chạy `finance-service` (từ 2026-12-24); file cũ hơn bị từ chối. Khi đó mật khẩu admin là mật khẩu cũ, **phải đổi ngay**.
 
 ## 5. CI/CD bằng GitHub Actions
 
-**CI** (`ci.yml`) tự chạy khi push lên `develop`, `master` hoặc có pull request: test cả ba service, test riêng với MySQL 8.4 thật, test và build giao diện, đóng gói image rồi khởi động thử cả hệ thống (trừ HTTPS).
+**CI** (`ci.yml`) tự chạy khi push lên `develop`, `master` hoặc có pull request: test cả năm service, test riêng với MySQL 8.4 thật, test và build giao diện, đóng gói image rồi khởi động thử cả hệ thống (trừ HTTPS).
 
 **Deploy** (`deploy.yml`) chỉ chạy khi bấm tay: Actions → Deploy → Run workflow. Nút này chỉ hiện khi file đã có ở nhánh mặc định của repo. Workflow chạy lại toàn bộ test, đẩy image lên `ghcr.io`, rồi SSH vào máy chủ chạy `deploy.sh <mã commit>`. Khi chưa đặt `DEPLOY_HOST`, nó dừng sau bước đẩy image.
 
@@ -143,7 +145,7 @@ Cần cài một lần, sau khi có máy chủ:
 
 ## 7. Sao lưu và khôi phục
 
-Có hai lớp:
+Mỗi file sao lưu chứa **cả hai database**, chụp cùng một thời điểm; khôi phục luôn đi cả đôi để phiếu thu khớp với học sinh. Có hai lớp:
 
 1. **Trong ứng dụng:** mỗi đêm 0h30, giữ 7 bản; Admin tải về ở màn Sao lưu.
 2. **Trên máy chủ:** `backup.sh`, giữ 14 bản (`BACKUP_KEEP`), chép ra ngoài nếu có `BACKUP_REMOTE`.
@@ -200,6 +202,7 @@ Máy phát triển không có Docker, nên ngày 2026-12-24 đã chạy **bản 
 - ✅ Qua HTTPS: đăng nhập, đổi mật khẩu, ghi dữ liệu, sao lưu, nhật ký truy vấn; trang mở bằng Chrome không có lỗi.
 - ✅ Header `X-Forwarded-For` giả bị bỏ; `/internal/**` và `/actuator` không lộ ra ngoài; Origin lạ bị chặn.
 - ✅ `backup.sh`, `restore.sh`, `deploy.sh` với lệnh `docker` giả lập; `compose.yml`, `Caddyfile` và hai workflow qua được công cụ kiểm tra.
+- ❌ `finance` và `report` thêm sau lần thử này: chưa thử trong Docker. Riêng quyền của hai tài khoản MySQL, lệnh sao lưu và khôi phục cả hai database đã thử trên MySQL 8.0.
 - ❌ Từ 2026-12-24, sau lần thử này, `log` đổi từ MySQL sang file `.txt`; bản đóng gói mới chưa thử trong Docker.
 - ❌ **Chưa thử:** build và chạy image Docker, MySQL 8.4, xin chứng chỉ thật, gửi email thật, workflow deploy, tải nhiều người dùng. CI sẽ kiểm tra hai mục đầu ở lần push đầu tiên: **xem CI xanh rồi hãy mua máy chủ.**
 

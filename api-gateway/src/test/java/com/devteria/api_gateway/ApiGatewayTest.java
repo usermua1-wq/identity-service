@@ -73,6 +73,10 @@ class ApiGatewayTest {
         registry.add("spring.cloud.gateway.routes[3].uri", STUB::url);
         registry.add("spring.cloud.gateway.routes[3].predicates[0]", () -> "Path=/api/v1/report/**");
         registry.add("spring.cloud.gateway.routes[3].filters[0]", () -> "StripPrefix=2");
+        registry.add("spring.cloud.gateway.routes[4].id", () -> "finance-service");
+        registry.add("spring.cloud.gateway.routes[4].uri", STUB::url);
+        registry.add("spring.cloud.gateway.routes[4].predicates[0]", () -> "Path=/api/v1/finance/**");
+        registry.add("spring.cloud.gateway.routes[4].filters[0]", () -> "StripPrefix=2");
         registry.add("app.gateway.rate-limit.rules[0].name", () -> "login");
         registry.add("app.gateway.rate-limit.rules[0].paths[0]", () -> "/api/v1/identity/auth/login");
         registry.add("app.gateway.rate-limit.rules[0].capacity", () -> 3);
@@ -152,6 +156,21 @@ class ApiGatewayTest {
             client.get().uri("/api/v1/identity/internal/reports/classes")
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + StubService.GOOD_TOKEN)
                     .exchange().expectStatus().isNotFound();
+        }
+    }
+
+    @Nested
+    class FinanceService {
+        @Test
+        void isRoutedButItsInternalPathsAreNot() {
+            client.get().uri("/api/v1/finance/admin/invoices")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + StubService.GOOD_TOKEN)
+                    .exchange().expectStatus().isOk();
+            assertThat(STUB.receivedAt("/finance/admin/invoices")).hasSize(1);
+            client.get().uri("/api/v1/finance/internal/students-owing")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + StubService.GOOD_TOKEN)
+                    .exchange().expectStatus().isNotFound();
+            client.get().uri("/api/v1/finance/admin/invoices").exchange().expectStatus().isUnauthorized();
         }
     }
 

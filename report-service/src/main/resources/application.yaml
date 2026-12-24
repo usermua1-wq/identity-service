@@ -21,6 +21,6 @@ app:
   # Shared secret sent in X-Service-Key to the other services' /internal/** endpoints; no default.
   service-key: ${INTERNAL_API_KEY}
   identity-uri: ${IDENTITY_SERVICE_URL:http://localhost:8080}/identity            # the ADMIN check, classes, students, sessions
-  finance-uri: ${IDENTITY_SERVICE_URL:http://localhost:8080}/identity/internal/finance   # revenue and debts
+  finance-uri: ${FINANCE_SERVICE_URL:http://localhost:8092}/finance/internal   # revenue and debts
   connect-timeout: 3s
   read-timeout: 30s        # a long attendance period takes a while

@@ -1,0 +1,12 @@
+# Differences on the live server (SPRING_PROFILES_ACTIVE=prod, set in the Dockerfile). Secrets and addresses come
+# from environment variables, see deploy/compose.yml and deploy/.env.example.
+server:
+  shutdown: graceful        # finish running requests before stopping
+
+app:
+  legacy-import:
+    source: ""              # a live server starts after the split: there is no old fee data
+  fees:
+    bank-name: ${BANK_NAME:}
+    bank-account: ${BANK_ACCOUNT:}
+    bank-holder: ${BANK_HOLDER:}

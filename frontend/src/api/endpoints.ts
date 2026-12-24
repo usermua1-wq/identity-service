@@ -1,4 +1,4 @@
-import { api, reportHttp, unwrap } from './client';
+import { api, financeHttp, reportHttp, unwrap } from './client';
 import type {
   Announcement,
   AnnouncementDetail,
@@ -317,31 +317,31 @@ export const notificationsApi = {
 };
 
 export const feesApi = {
-  plans: (classId: string) => unwrap<FeePlan[]>(api.get(`/admin/classes/${classId}/fee-plans`)),
+  plans: (classId: string) => unwrap<FeePlan[]>(financeHttp.get(`/admin/classes/${classId}/fee-plans`)),
   createPlan: (classId: string, body: { type: FeeType; unitPrice: number; effectiveFrom: string }) =>
-    unwrap<FeePlan>(api.post(`/admin/classes/${classId}/fee-plans`, body)),
-  deletePlan: (classId: string, planId: string) => unwrap<void>(api.delete(`/admin/classes/${classId}/fee-plans/${planId}`)),
+    unwrap<FeePlan>(financeHttp.post(`/admin/classes/${classId}/fee-plans`, body)),
+  deletePlan: (classId: string, planId: string) => unwrap<void>(financeHttp.delete(`/admin/classes/${classId}/fee-plans/${planId}`)),
   invoices: (params: { period?: string; status?: InvoiceStatus; classId?: string; q?: string; page?: number; size?: number }) =>
-    unwrap<Page<Invoice>>(api.get('/admin/invoices', { params })),
-  invoice: (id: string) => unwrap<InvoiceDetail>(api.get(`/admin/invoices/${id}`)),
-  generate: (period: string) => unwrap<InvoiceGeneration>(api.post('/admin/invoices/generate', { period })),
-  issue: (id: string) => unwrap<Invoice>(api.post(`/admin/invoices/${id}/issue`)),
-  issueAll: (period: string) => unwrap<{ issued: number }>(api.post('/admin/invoices/issue-all', { period })),
-  voidInvoice: (id: string, reason: string) => unwrap<Invoice>(api.post(`/admin/invoices/${id}/void`, { reason })),
+    unwrap<Page<Invoice>>(financeHttp.get('/admin/invoices', { params })),
+  invoice: (id: string) => unwrap<InvoiceDetail>(financeHttp.get(`/admin/invoices/${id}`)),
+  generate: (period: string) => unwrap<InvoiceGeneration>(financeHttp.post('/admin/invoices/generate', { period })),
+  issue: (id: string) => unwrap<Invoice>(financeHttp.post(`/admin/invoices/${id}/issue`)),
+  issueAll: (period: string) => unwrap<{ issued: number }>(financeHttp.post('/admin/invoices/issue-all', { period })),
+  voidInvoice: (id: string, reason: string) => unwrap<Invoice>(financeHttp.post(`/admin/invoices/${id}/void`, { reason })),
   addLine: (id: string, body: { description: string; amount: number; reason: string }) =>
-    unwrap<InvoiceDetail>(api.post(`/admin/invoices/${id}/lines`, body)),
-  removeLine: (id: string, lineId: string) => unwrap<InvoiceDetail>(api.delete(`/admin/invoices/${id}/lines/${lineId}`)),
+    unwrap<InvoiceDetail>(financeHttp.post(`/admin/invoices/${id}/lines`, body)),
+  removeLine: (id: string, lineId: string) => unwrap<InvoiceDetail>(financeHttp.delete(`/admin/invoices/${id}/lines/${lineId}`)),
   pay: (id: string, body: { amount: number; method: PaymentMethod; paidAt?: string; note?: string }) =>
-    unwrap<Payment>(api.post(`/admin/invoices/${id}/payments`, body)),
-  receipt: (paymentId: string) => unwrap<Payment>(api.get(`/admin/payments/${paymentId}`)),
-  debts: (params: { period?: string; classId?: string }) => unwrap<DebtReport>(api.get('/admin/debts', { params })),
-  remind: (invoiceIds?: string[]) => unwrap<{ reminded: number }>(api.post('/admin/debts/remind', { invoiceIds })),
+    unwrap<Payment>(financeHttp.post(`/admin/invoices/${id}/payments`, body)),
+  receipt: (paymentId: string) => unwrap<Payment>(financeHttp.get(`/admin/payments/${paymentId}`)),
+  debts: (params: { period?: string; classId?: string }) => unwrap<DebtReport>(financeHttp.get('/admin/debts', { params })),
+  remind: (invoiceIds?: string[]) => unwrap<{ reminded: number }>(financeHttp.post('/admin/debts/remind', { invoiceIds })),
 };
 
 export const familyFeesApi = {
-  invoices: (studentId: string) => unwrap<Invoice[]>(api.get(`/family/students/${studentId}/invoices`)),
-  payments: (studentId: string) => unwrap<Payment[]>(api.get(`/family/students/${studentId}/payments`)),
-  invoice: (id: string) => unwrap<InvoiceDetail>(api.get(`/family/invoices/${id}`)),
+  invoices: (studentId: string) => unwrap<Invoice[]>(financeHttp.get(`/family/students/${studentId}/invoices`)),
+  payments: (studentId: string) => unwrap<Payment[]>(financeHttp.get(`/family/students/${studentId}/payments`)),
+  invoice: (id: string) => unwrap<InvoiceDetail>(financeHttp.get(`/family/invoices/${id}`)),
 };
 
 type CommentInput = { studentId: string; content: string };

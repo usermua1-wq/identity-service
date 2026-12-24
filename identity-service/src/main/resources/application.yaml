@@ -59,17 +59,12 @@ app:
     absence-notice-lead: 0m       # BR-06: phải báo nghỉ trước giờ bắt đầu buổi ít nhất bao lâu
     generate-on-startup: true     # AD-06: cũng sinh buổi một lần khi khởi động
     registration-months-ahead: 3  # giáo viên đăng ký giờ dạy trước tối đa 3 tháng (ngày kết thúc ≤ hôm nay + 3 tháng)
-  fees:
-    generate-cron: "0 0 2 * * *"  # AD-10: job chạy 2h sáng mỗi ngày, lập phiếu DRAFT vào ngày invoice-day
-    invoice-day: 1                # ngày lập phiếu trong tháng (Admin đổi được ở màn Cấu hình)
-    overdue-cron: "0 30 7 * * *"  # AD-10: mỗi sáng đánh dấu phiếu quá hạn và nhắc gia đình
+  finance:
+    uri: ${FINANCE_SERVICE_URL:http://localhost:8092}/finance   # hỏi ai còn nợ khi gửi thông báo cho gia đình còn nợ (AD-11)
+  fees:                           # mặc định của màn Cấu hình; phần còn lại của học phí ở finance-service
+    invoice-day: 1                # AD-10: ngày lập phiếu trong tháng
     due-days: 10                  # hạn đóng: số ngày sau khi phát hành phiếu
     reminder-days: 3              # PH-11: nhắc gia đình trước hạn đóng bao nhiêu ngày (0: tắt)
-    round-to: 1000                # làm tròn đến 1.000 đ
-    bank-name: ""                 # PH-08: thông tin chuyển khoản hiện cho gia đình
-    bank-account: ""
-    bank-holder: ""
-    transfer-note: "HP {code} {student}"  # nội dung chuyển khoản; {code} = mã phiếu, {student} = mã học sinh
   learning:
     comment-templates:            # GV-06: câu mẫu cho nhận xét nhanh sau buổi
       - "Tập trung tốt"

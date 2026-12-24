@@ -1,6 +1,5 @@
 package com.devteria.identity_service;
 import com.devteria.identity_service.service.AnnouncementService;
-import com.devteria.identity_service.service.InvoiceOverdueTask;
 import com.devteria.identity_service.entity.User;
 import com.devteria.identity_service.enums.Role;
 import com.devteria.identity_service.enums.UserStatus;
@@ -13,6 +12,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import com.devteria.identity_service.exception.AppException;
+import com.devteria.identity_service.exception.ErrorCode;
+import com.devteria.identity_service.service.FinanceClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -30,6 +33,8 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.*;
 import java.util.stream.StreamSupport;
+import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.when;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -39,7 +44,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Acceptance criteria of docs/spec/phase-6-hoan-thien.md, end to end on H2. "Toán 9A" (Mon-Wed-Fri 18:00, from Monday
  * 14/12/2026) is taught by GV Hoa; "Lý 9B" (Tue-Thu) by GV Nam. An and Bình are in Toán 9A, Chi in Lý 9B; each has a
- * family account. Toán 9A charges 1.200.000 đ a month when a test needs invoices.
+ * family account. Invoices are in finance-service, stubbed here.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -56,7 +61,6 @@ class Phase6AcceptanceTest {
     @Autowired MutableClock clock;
     @Autowired PasswordEncoder passwordEncoder;
     @Autowired AnnouncementService announcementService;
-    @Autowired InvoiceOverdueTask invoiceOverdueTask;
     @Autowired UserRepository userRepository;
     @Autowired AuditLogRepository auditLogRepository;
     @Autowired InvalidatedTokenRepository invalidatedTokenRepository;
@@ -70,9 +74,6 @@ class Phase6AcceptanceTest {
     @Autowired HomeworkResultRepository homeworkResultRepository;
     @Autowired HomeworkRepository homeworkRepository;
     @Autowired CommentRepository commentRepository;
-    @Autowired PaymentRepository paymentRepository;
-    @Autowired InvoiceRepository invoiceRepository;
-    @Autowired FeePlanRepository feePlanRepository;
     @Autowired EnrollmentHoldRepository enrollmentHoldRepository;
     @Autowired NotificationRepository notificationRepository;
     @Autowired AttendanceRepository attendanceRepository;
@@ -89,6 +90,9 @@ class Phase6AcceptanceTest {
     @Autowired SchoolRepository schoolRepository;
     String leLoiSchool;
     @Autowired RoomRepository roomRepository;
+
+    static final String SERVICE_KEY = "test-service-key-0123456789abcdef";
+    @MockBean FinanceClient financeClient;
 
     String adminToken;
     NewTeacher hoa;
@@ -151,9 +155,6 @@ class Phase6AcceptanceTest {
         homeworkResultRepository.deleteAll();
         homeworkRepository.deleteAll();
         commentRepository.deleteAll();
-        paymentRepository.deleteAll();
-        invoiceRepository.deleteAll();
-        feePlanRepository.deleteAll();
         enrollmentHoldRepository.deleteAll();
         notificationRepository.deleteAll();
         attendanceRepository.deleteAll();
@@ -181,9 +182,8 @@ class Phase6AcceptanceTest {
 
         @Test
         void classAndDebtors() throws Exception {
-            // December invoices: An and Bình owe 1.200.000 đ each; Bình pays in full; then An leaves the class.
-            issueDecemberInvoices();
-            payInFull(binh);
+            // finance-service says An still owes; An has left the class.
+            when(financeClient.studentIdsOwing()).thenReturn(List.of(an));
             leave(an, "2026-12-13");
 
             JsonNode toClass = result(send(post("/admin/announcements"), adminToken,
@@ -201,6 +201,28 @@ class Phase6AcceptanceTest {
             assertThat(announcementTitles(anFamily)).containsExactly("Nhắc học phí"); // left but still owes
             assertThat(announcementTitles(binhFamily)).containsExactly("Nghỉ Tết");
             assertThat(announcementTitles(chiFamily)).isEmpty();
+        }
+
+        @Test
+        void financeServiceDown() throws Exception {
+            when(financeClient.studentIdsOwing()).thenThrow(new AppException(ErrorCode.FINANCE_UNAVAILABLE));
+            // Sent now: refused, nothing is saved.
+            send(post("/admin/announcements"), adminToken, announcement("Nhắc học phí", "DEBTORS", null, null))
+                    .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value(1105));
+            assertThat(announcementRepository.count()).isZero();
+            // Scheduled: it waits, and doesn't hold up the others.
+            for (String scope : List.of("DEBTORS", "CLASS")) {
+                Map<String, Object> body = announcement("Lịch " + scope, scope, scope.equals("CLASS") ? mathClass : null, null);
+                body.put("scheduledAt", at("2026-12-12", "10:00").toString());
+                send(post("/admin/announcements"), adminToken, body).andExpect(status().isOk());
+            }
+            clock.setInstant(at("2026-12-12", "10:00"));
+            assertThat(announcementService.sendDue()).isEqualTo(1);
+            assertThat(announcementTitles(anFamily)).containsExactly("Lịch CLASS");
+            reset(financeClient);
+            when(financeClient.studentIdsOwing()).thenReturn(List.of(an));
+            assertThat(announcementService.sendDue()).isEqualTo(1);
+            assertThat(announcementTitles(anFamily)).containsExactlyInAnyOrder("Lịch CLASS", "Lịch DEBTORS");
         }
 
         @Test
@@ -378,8 +400,6 @@ class Phase6AcceptanceTest {
 
         @Test
         void allAlertTypes() throws Exception {
-            issueDecemberInvoices(); // INVOICE_ISSUED, due 22/12
-
             // Absent without notice (PH-11).
             clock.setInstant(at("2026-12-14", "18:10"));
             String monday = sessionOn(mathClass, "2026-12-14");
@@ -399,14 +419,17 @@ class Phase6AcceptanceTest {
             send(put("/teacher/homework/" + hw + "/results"), hoaToken, Map.of("items", List.of(
                     Map.of("studentId", an, "status", "NOT_DONE")))).andExpect(status().isOk());
 
-            // Fees: due soon (3 days ahead, once), then overdue.
-            clock.setInstant(at("2026-12-18", "07:30"));
-            assertThat(invoiceOverdueTask.remindDueSoon()).isZero(); // 4 days ahead: not yet
-            clock.setInstant(at("2026-12-19", "07:30"));
-            assertThat(invoiceOverdueTask.remindDueSoon()).isEqualTo(2);
-            assertThat(invoiceOverdueTask.remindDueSoon()).isZero();
-            clock.setInstant(at("2026-12-23", "07:30"));
-            assertThat(invoiceOverdueTask.run()).isEqualTo(2);
+            // Fees: finance-service decides when, and reports each alert.
+            for (String type : List.of("INVOICE_ISSUED", "PAYMENT_DUE_SOON", "PAYMENT_REMINDER")) {
+                for (String student : List.of(an, binh)) {
+                    mockMvc.perform(post("/internal/billing/events").header("X-Service-Key", SERVICE_KEY)
+                            .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(
+                                    Map.of("events", List.of(Map.of("id", UUID.randomUUID().toString(), "notice", Map.of(
+                                            "studentId", student, "type", type, "title", "Học phí", "message", "…",
+                                            "invoiceId", "i1")))))))
+                            .andExpect(status().isOk());
+                }
+            }
 
             assertThat(types(anFamily)).containsExactlyInAnyOrder("INVOICE_ISSUED", "ABSENCE_ALERT", "LOW_SCORE",
                     "HOMEWORK_MISSED", "PAYMENT_DUE_SOON", "PAYMENT_REMINDER");
@@ -414,33 +437,16 @@ class Phase6AcceptanceTest {
                     "PAYMENT_REMINDER");
             assertThat(result(send(get("/me/notifications/unread-count"), anFamily, null)).at("/unread").asLong())
                     .isEqualTo(6);
-            assertThat(notifications(anFamily).stream().map(n -> n.at("/title").asText()))
-                    .contains("Sắp đến hạn học phí: Nguyễn An");
         }
     }
 
     // ---------------------------------------------------------------------------------------------
     @Nested
-    @DisplayName("5. Revenue and debt reports match phase 4 (the reports themselves: report-service)")
+    @DisplayName("5. The rows of the reports (the reports: report-service; revenue and debts: finance-service)")
     class Reports {
 
         @Test
-        void matchPhase4AndExport() throws Exception {
-            issueDecemberInvoices();
-            pay(invoiceOf(an), 500_000);
-            long binhPaid = payInFull(binh);
-
-            JsonNode revenue = internal("/internal/finance/revenue?month=2026-12");
-            JsonNode debts = result(send(get("/admin/debts"), adminToken, null));
-            long billed = invoiceRepository.findAll().stream().mapToLong(i -> i.getAmountDue()).sum();
-            assertThat(revenue.at("/billed").asLong()).isEqualTo(billed);
-            assertThat(revenue.at("/collected").asLong()).isEqualTo(500_000 + binhPaid);
-            assertThat(debts.at("/total").asLong()).isEqualTo(billed - 500_000 - binhPaid);
-            assertThat(revenue.at("/outstanding").asLong()).isEqualTo(debts.at("/total").asLong());
-
-            assertThat(revenue.at("/classes/0/className").asText()).isEqualTo("Toán 9A");
-            assertThat(internal("/internal/finance/debts").at("/total")).isEqualTo(debts.at("/total"));
-
+        void classRows() throws Exception {
             JsonNode classes = internal("/internal/reports/classes");
             assertThat(classes).hasSize(2);
             JsonNode math = StreamSupport.stream(classes.spliterator(), false)
@@ -452,14 +458,15 @@ class Phase6AcceptanceTest {
         /** report-service reads these with the shared key; no user token opens them, not even the Admin's. */
         @Test
         void onlyWithTheServiceKey() throws Exception {
-            for (String path : List.of("reports/classes", "reports/enrollments", "finance/debts")) {
+            for (String path : List.of("reports/classes", "reports/enrollments", "billing/directory",
+                    "billing/settings")) {
                 send(get("/internal/" + path), adminToken, null).andExpect(jsonPath("$.code").value(1007));
                 mockMvc.perform(get("/internal/" + path)).andExpect(status().isUnauthorized());
                 mockMvc.perform(get("/internal/" + path).header("X-Service-Key", "wrong"))
                         .andExpect(status().isUnauthorized());
             }
             // The key opens nothing else.
-            mockMvc.perform(get("/admin/debts").header("X-Service-Key", "test-service-key-0123456789abcdef"))
+            mockMvc.perform(get("/admin/students").header("X-Service-Key", SERVICE_KEY))
                     .andExpect(status().isUnauthorized());
         }
 
@@ -500,9 +507,8 @@ class Phase6AcceptanceTest {
             assertThat(setting(changed, "ATTENDANCE_EDIT_HOURS").at("/changed").asBoolean()).isTrue();
             send(put("/teacher/sessions/" + monday + "/attendance"), hoaToken, mark).andExpect(status().isOk());
 
-            // Invoice due date: issue date + 5 days now.
-            issueDecemberInvoices();
-            assertThat(invoiceRepository.findAll().get(0).getDueDate()).isEqualTo(LocalDate.parse("2026-12-21"));
+            // finance-service gets the new value the next time it asks.
+            assertThat(internal("/internal/billing/settings").at("/dueDays").asInt()).isEqualTo(5);
 
             // Out of range: refused, nothing changes.
             send(put("/admin/settings"), adminToken, Map.of("values", Map.of("INVOICE_DAY", 31, "LOW_SCORE_PERCENT", 60)))
@@ -526,31 +532,6 @@ class Phase6AcceptanceTest {
     }
 
     // ---------------------------------------------------------------------------------------------
-
-    private void issueDecemberInvoices() throws Exception {
-        send(post("/admin/classes/" + mathClass + "/fee-plans"), adminToken,
-                Map.of("type", "MONTHLY", "unitPrice", 1_200_000, "effectiveFrom", "2026-12-01")).andExpect(status().isOk());
-        send(post("/admin/invoices/generate"), adminToken, Map.of("period", "2026-12")).andExpect(status().isOk());
-        send(post("/admin/invoices/issue-all"), adminToken, Map.of("period", "2026-12"))
-                .andExpect(jsonPath("$.result.issued").value(2));
-    }
-
-    private String invoiceOf(String student) {
-        return invoiceRepository.findAll().stream().filter(i -> i.getStudent().getId().equals(student))
-                .findFirst().orElseThrow().getId();
-    }
-
-    private long payInFull(String student) throws Exception {
-        var invoice = invoiceRepository.findAll().stream().filter(i -> i.getStudent().getId().equals(student))
-                .findFirst().orElseThrow();
-        pay(invoice.getId(), invoice.getAmountDue());
-        return invoice.getAmountDue();
-    }
-
-    private void pay(String invoice, long amount) throws Exception {
-        send(post("/admin/invoices/" + invoice + "/payments"), adminToken, Map.of("amount", amount, "method", "CASH"))
-                .andExpect(status().isOk());
-    }
 
     private void leave(String student, String date) throws Exception {
         String enrollment = result(send(get("/admin/students/" + student + "/enrollments"), adminToken, null))

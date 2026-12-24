@@ -39,6 +39,7 @@ services:
       IDENTITY_SERVICE_URL: http://identity:8080
       LOG_SERVICE_URL: http://log:8090
       REPORT_SERVICE_URL: http://report:8091
+      FINANCE_SERVICE_URL: http://finance:8092
       # Browsers send Origin on the site's own POSTs too, and the gateway only sees http behind Caddy.
       CORS_ALLOWED_ORIGINS: https://${DOMAIN}
     mem_limit: 512m
@@ -65,10 +66,8 @@ services:
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:?}
       LOG_INGEST_KEY: ${LOG_INGEST_KEY:?}
       LOG_SERVICE_URL: http://log:8090
+      FINANCE_SERVICE_URL: http://finance:8092
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
-      BANK_NAME: ${BANK_NAME:-}
-      BANK_ACCOUNT: ${BANK_ACCOUNT:-}
-      BANK_HOLDER: ${BANK_HOLDER:-}
       MAIL_ENABLED: ${MAIL_ENABLED:-false}
       MAIL_HOST: ${MAIL_HOST:-}
       MAIL_PORT: ${MAIL_PORT:-587}
@@ -116,6 +115,7 @@ services:
       TZ: Asia/Ho_Chi_Minh
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:?}
       IDENTITY_SERVICE_URL: http://identity:8080
+      FINANCE_SERVICE_URL: http://finance:8092
     mem_limit: 512m
     networks: [back]
     healthcheck:
@@ -124,6 +124,34 @@ services:
       timeout: 5s
       retries: 5
       start_period: 120s
+
+  finance:
+    <<: *app
+    image: ${IMAGE_PREFIX}finance:${IMAGE_TAG}
+    build: ../finance-service
+    environment:
+      TZ: Asia/Ho_Chi_Minh        # due dates and the invoice job use the server's time zone
+      FINANCE_DB_URL: jdbc:mysql://mysql:3306/finance_service
+      DB_USERNAME: finance_app
+      DB_PASSWORD: ${FINANCE_DB_PASSWORD:?}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?}
+      LOG_INGEST_KEY: ${LOG_INGEST_KEY:?}
+      IDENTITY_SERVICE_URL: http://identity:8080
+      LOG_SERVICE_URL: http://log:8090
+      BANK_NAME: ${BANK_NAME:-}
+      BANK_ACCOUNT: ${BANK_ACCOUNT:-}
+      BANK_HOLDER: ${BANK_HOLDER:-}
+    mem_limit: 640m
+    networks: [back]
+    stop_grace_period: 40s
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8092/finance/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+    depends_on:
+      mysql: { condition: service_healthy }
 
   mysql:
     <<: *app
@@ -136,6 +164,7 @@ services:
       TZ: Asia/Ho_Chi_Minh
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?}
       IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?}
+      FINANCE_DB_PASSWORD: ${FINANCE_DB_PASSWORD:?}
     volumes:
       - mysql-data:/var/lib/mysql
       - ./mysql/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro   # first start only

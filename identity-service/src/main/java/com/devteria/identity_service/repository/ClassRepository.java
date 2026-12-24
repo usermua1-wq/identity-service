@@ -30,6 +30,10 @@ public interface ClassRepository extends JpaRepository<Clazz, String>, JpaSpecif
     @Query("select c from Clazz c where c.closed = false and c.subject.id = :subjectId")
     List<Clazz> findOpenBySubjectId(String subjectId);
 
+    /** For finance-service (BillingDataService). */
+    @Query("select new com.devteria.identity_service.dto.internal.BillingData$Named(c.id, c.name) from Clazz c")
+    List<com.devteria.identity_service.dto.internal.BillingData.Named> findNames();
+
     boolean existsByIdAndTeacherUserId(String id, String userId);
 
     boolean existsBySubjectId(String subjectId);

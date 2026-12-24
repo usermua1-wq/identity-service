@@ -13,6 +13,10 @@ public interface StudentRepository extends JpaRepository<Student, String>, JpaSp
     @Query("select max(s.code) from Student s")
     String findMaxCode();
 
+    /** For finance-service (BillingDataService). */
+    @Query("select new com.devteria.identity_service.dto.internal.BillingData$Student(s.id, s.code, s.fullName) from Student s")
+    List<com.devteria.identity_service.dto.internal.BillingData.Student> findForBilling();
+
     boolean existsByLevelId(String levelId);
 
     boolean existsBySchoolId(String schoolId);

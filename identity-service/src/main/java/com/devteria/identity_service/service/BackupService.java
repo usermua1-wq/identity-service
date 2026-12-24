@@ -18,6 +18,7 @@ import java.nio.file.*;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -90,9 +91,12 @@ public class BackupService {
         Path partial = dir.resolve(name + ".part");
         try {
             Files.createDirectories(dir);
-            ProcessBuilder pb = new ProcessBuilder(properties.mysqldump(), "--host=" + db.host(), "--port=" + db.port(),
+            List<String> command = new ArrayList<>(List.of(properties.mysqldump(), "--host=" + db.host(), "--port=" + db.port(),
                     "--user=" + username, "--single-transaction", "--routines", "--triggers", "--no-tablespaces",
-                    "--default-character-set=utf8mb4", "--result-file=" + partial, db.name());
+                    "--default-character-set=utf8mb4", "--result-file=" + partial,
+                    "--databases", db.name()));
+            command.addAll(properties.alsoDatabases());
+            ProcessBuilder pb = new ProcessBuilder(command);
             pb.environment().put("MYSQL_PWD", password == null ? "" : password);
             pb.redirectErrorStream(true);
             Process process = pb.start();

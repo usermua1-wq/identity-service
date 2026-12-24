@@ -28,9 +28,5 @@ app:
   backup:
     mysqldump: ${MYSQLDUMP:mysqldump}
     directory: ${BACKUP_DIR:/app/backups}
-  fees:
-    bank-name: ${BANK_NAME:}
-    bank-account: ${BANK_ACCOUNT:}
-    bank-holder: ${BANK_HOLDER:}
   demo-data:
     enabled: false

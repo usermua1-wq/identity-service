@@ -22,7 +22,7 @@ if [ -n "$(docker compose ps -q mysql)" ]; then ./backup.sh; fi
 sed -i "s|^IMAGE_TAG=.*|IMAGE_TAG=$tag|" .env
 if ! docker compose up -d --wait --wait-timeout 300 --remove-orphans; then
     docker compose ps
-    docker compose logs --tail 40 identity log report gateway web
+    docker compose logs --tail 40 identity log report finance gateway web
     echo "FAILED. Version before: $previous. To go back: ./deploy.sh $previous (docs/DEPLOY.md, Quay lại bản cũ)" >&2
     exit 1
 fi

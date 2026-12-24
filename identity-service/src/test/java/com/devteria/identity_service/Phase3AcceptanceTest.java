@@ -70,9 +70,6 @@ class Phase3AcceptanceTest {
     @Autowired HomeworkResultRepository homeworkResultRepository;
     @Autowired HomeworkRepository homeworkRepository;
     @Autowired CommentRepository commentRepository;
-    @Autowired PaymentRepository paymentRepository;
-    @Autowired InvoiceRepository invoiceRepository;
-    @Autowired FeePlanRepository feePlanRepository;
     @Autowired EnrollmentHoldRepository enrollmentHoldRepository;
     @Autowired NotificationRepository notificationRepository;
     @Autowired AttendanceRepository attendanceRepository;
@@ -126,9 +123,6 @@ class Phase3AcceptanceTest {
         homeworkResultRepository.deleteAll();
         homeworkRepository.deleteAll();
         commentRepository.deleteAll();
-        paymentRepository.deleteAll();
-        invoiceRepository.deleteAll();
-        feePlanRepository.deleteAll();
         enrollmentHoldRepository.deleteAll();
         notificationRepository.deleteAll();
         attendanceRepository.deleteAll();

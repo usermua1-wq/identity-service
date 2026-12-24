@@ -50,11 +50,14 @@ function onError(error: { response?: { data?: unknown }; config?: { url?: string
   return Promise.reject(error);
 }
 
-/** Identity service: everything but the query logs. */
+/** Identity service: everything the services below don't do. */
 export const api = createClient('/api/v1/identity');
 
 /** Report service: AD-12 reports and Excel files (ADMIN). */
 export const reportHttp = createClient('/api/v1/report');
+
+/** Finance service: fee plans, invoices, payments, debts (ADMIN), a family's own invoices. */
+export const financeHttp = createClient('/api/v1/finance');
 
 /** Log service: query log search (ADMIN). */
 export const logHttp = createClient('/api/v1/log');

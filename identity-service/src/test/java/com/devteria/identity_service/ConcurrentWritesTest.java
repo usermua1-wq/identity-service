@@ -3,7 +3,6 @@ package com.devteria.identity_service;
 import com.devteria.identity_service.entity.*;
 import com.devteria.identity_service.enums.*;
 import com.devteria.identity_service.repository.*;
-import com.devteria.identity_service.service.InvoiceOverdueTask;
 import com.devteria.identity_service.util.MutableClock;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -31,8 +30,7 @@ import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /**
- * Requests that arrive at the same moment (RowLocks, @Version): whatever the order, no rule is broken and no money is
- * lost. Runs on H2; {@link ConcurrentWritesMySqlTest} runs the same tests on a real MySQL.
+ * Requests that arrive at the same moment (RowLocks, @Version): whatever the order, no rule is broken. (Invoices and payments: finance-service.) Runs on H2; {@link ConcurrentWritesMySqlTest} runs the same tests on a real MySQL.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -47,7 +45,6 @@ class ConcurrentWritesTest {
     @Autowired MutableClock clock;
     @Autowired PasswordEncoder passwordEncoder;
     @Autowired TransactionTemplate transactionTemplate;
-    @Autowired InvoiceOverdueTask overdueTask;
     @Autowired UserRepository userRepository;
     @Autowired AuditLogRepository auditLogRepository;
     @Autowired InvalidatedTokenRepository invalidatedTokenRepository;
@@ -61,9 +58,6 @@ class ConcurrentWritesTest {
     @Autowired HomeworkResultRepository homeworkResultRepository;
     @Autowired HomeworkRepository homeworkRepository;
     @Autowired CommentRepository commentRepository;
-    @Autowired PaymentRepository paymentRepository;
-    @Autowired InvoiceRepository invoiceRepository;
-    @Autowired FeePlanRepository feePlanRepository;
     @Autowired EnrollmentHoldRepository enrollmentHoldRepository;
     @Autowired NotificationRepository notificationRepository;
     @Autowired AttendanceRepository attendanceRepository;
@@ -112,9 +106,6 @@ class ConcurrentWritesTest {
         homeworkResultRepository.deleteAll();
         homeworkRepository.deleteAll();
         commentRepository.deleteAll();
-        paymentRepository.deleteAll();
-        invoiceRepository.deleteAll();
-        feePlanRepository.deleteAll();
         enrollmentHoldRepository.deleteAll();
         notificationRepository.deleteAll();
         attendanceRepository.deleteAll();
@@ -195,59 +186,6 @@ class ConcurrentWritesTest {
     }
 
     @Test
-    @DisplayName("8 payments of 200.000 đ at once on an invoice of 1.200.000 đ: 6 are taken, 2 refused, none lost")
-    void payments() throws Exception {
-        Invoice invoice = invoice(1_200_000, LocalDate.of(2027, 1, 10));
-
-        List<Integer> codes = atOnce(THREADS, i -> pay(invoice, 200_000));
-
-        assertThat(codes).filteredOn(c -> c == OK).hasSize(6);
-        assertThat(codes).doesNotContain(9999);
-        Invoice after = invoiceRepository.findById(invoice.getId()).orElseThrow();
-        assertThat(after.getPaidAmount()).isEqualTo(1_200_000);
-        assertThat(after.getStatus()).isEqualTo(InvoiceStatus.PAID);
-        assertThat(paymentRepository.findAll()).extracting(Payment::getCode)
-                .containsExactlyInAnyOrder("BL00001", "BL00002", "BL00003", "BL00004", "BL00005", "BL00006");
-    }
-
-    @Test
-    @DisplayName("Payments while the overdue job runs: the job never overwrites the money paid")
-    void paymentDuringOverdueJob() throws Exception {
-        for (int round = 0; round < 10; round++) {
-            Invoice invoice = invoice(1_000_000, LocalDate.of(2026, 12, 1));
-
-            List<Integer> codes = atOnce(4, i -> {
-                if (i == 0) {
-                    overdueTask.run();
-                    return OK;
-                }
-                return pay(invoice, 100_000);
-            });
-
-            assertThat(codes).containsOnly(OK);
-            assertThat(invoiceRepository.findById(invoice.getId()).orElseThrow().getPaidAmount())
-                    .as("round %d", round).isEqualTo(300_000);
-        }
-    }
-
-    @Test
-    @DisplayName("The month's invoices made 4 times at once: one invoice per student")
-    void invoiceRuns() throws Exception {
-        Clazz clazz = clazz("Toán 9A", teacher(1), room, 20);
-        feePlanRepository.save(FeePlan.builder().clazz(clazz).type(FeeType.MONTHLY).unitPrice(1_000_000)
-                .effectiveFrom(LocalDate.of(2026, 12, 1)).build());
-        for (Student student : students(5)) {
-            assertThat(enroll(student, clazz)).isEqualTo(OK);
-        }
-
-        List<Integer> codes = atOnce(4, i -> call("/admin/invoices/generate", Map.of("period", "2027-01"))
-                .at("/code").asInt());
-
-        assertThat(codes).containsOnly(OK);
-        assertThat(invoiceRepository.count()).isEqualTo(5);
-    }
-
-    @Test
     @DisplayName("Students created at once get different codes")
     void studentCodes() throws Exception {
         List<Integer> codes = atOnce(THREADS, i -> call("/admin/students", Map.of("fullName", "Học sinh " + i,
@@ -259,17 +197,18 @@ class ConcurrentWritesTest {
 
     @Test
     @DisplayName("Saving an outdated copy fails instead of overwriting (@Version)")
-    void outdatedCopy() {
-        Invoice invoice = invoice(1_000_000, LocalDate.of(2027, 1, 10));
+    void outdatedCopy() throws Exception {
+        assertThat(enroll(students(1).get(0), clazz("Toán 9A", teacher(1), room, 20))).isEqualTo(OK);
+        String id = enrollmentRepository.findAll().get(0).getId();
 
         assertThatThrownBy(() -> transactionTemplate.executeWithoutResult(tx -> {
-            Invoice mine = invoiceRepository.findById(invoice.getId()).orElseThrow();
+            Enrollment mine = enrollmentRepository.findById(id).orElseThrow();
             CompletableFuture.runAsync(() -> transactionTemplate.executeWithoutResult(other ->
-                    invoiceRepository.findById(invoice.getId()).orElseThrow().setPaidAmount(400_000))).join();
-            mine.setVoidReason("bản cũ");
+                    enrollmentRepository.findById(id).orElseThrow().setDiscountPercent(20))).join();
+            mine.setDiscountPercent(10);
         })).isInstanceOf(OptimisticLockingFailureException.class);
 
-        assertThat(invoiceRepository.findById(invoice.getId()).orElseThrow().getPaidAmount()).isEqualTo(400_000);
+        assertThat(enrollmentRepository.findById(id).orElseThrow().getDiscountPercent()).isEqualTo(20);
     }
 
     // ----- helpers -----
@@ -315,11 +254,6 @@ class ConcurrentWritesTest {
                 .at("/code").asInt();
     }
 
-    private int pay(Invoice invoice, long amount) throws Exception {
-        return call("/admin/invoices/" + invoice.getId() + "/payments", Map.of("amount", amount, "method", "CASH"))
-                .at("/code").asInt();
-    }
-
     private Teacher teacher(int i) {
         User user = userRepository.save(User.builder().username("090900000" + i).passwordHash("x").fullName("GV " + i)
                 .role(Role.TEACHER).status(UserStatus.ACTIVE).build());
@@ -347,11 +281,5 @@ class ConcurrentWritesTest {
         long next = studentRepository.count() + 1;
         return studentRepository.save(Student.builder().code("HS%05d".formatted(next)).fullName("Học sinh " + next)
                 .school(school).status(StudentStatus.ACTIVE).build());
-    }
-
-    private Invoice invoice(long amount, LocalDate dueDate) {
-        return invoiceRepository.save(Invoice.builder().code("PT%05d".formatted(invoiceRepository.count() + 1))
-                .student(student()).period("2026-12").total(amount).amountDue(amount).dueDate(dueDate)
-                .status(InvoiceStatus.ISSUED).issuedAt(Instant.now(clock)).build());
     }
 }
